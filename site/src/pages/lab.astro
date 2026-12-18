@@ -1,0 +1,36 @@
+---
+import Base from '../layouts/Base.astro';
+import Convolution from '../components/lab/Convolution.astro';
+import ShapeWalk from '../components/lab/ShapeWalk.astro';
+import Augmentation from '../components/lab/Augmentation.astro';
+import MatrixExplorer from '../components/lab/MatrixExplorer.astro';
+import CamReveal from '../components/lab/CamReveal.astro';
+import CurveViewer from '../components/lab/CurveViewer.astro';
+import '../styles/lab.css';
+
+const activities = [
+  ['convolution', 'Apply a filter'],
+  ['shape-walk', 'Follow the tensor'],
+  ['augmentation', 'Change the training view'],
+  ['matrix', 'Read the counts'],
+  ['grad-cam', 'Reveal a saved map'],
+  ['curves', 'Inspect the learning curves'],
+];
+---
+<Base title="Explore the experiment" route="/lab/" description="Try a filter on a photo. Follow both networks, read the test counts and inspect the saved ResNet18 maps.">
+  <div class="lab">
+    <header class="lab-intro">
+      <h1>Explore the experiment</h1>
+      <p>Change the pixels yourself, then inspect what the two models did on the test photos.</p>
+      <nav aria-label="Choose an activity">
+        <ol>{activities.map(([id, label]) => <li><a href={`#${id}`}>{label}</a></li>)}</ol>
+      </nav>
+    </header>
+    <Convolution />
+    <ShapeWalk />
+    <Augmentation />
+    <MatrixExplorer />
+    <CamReveal />
+    <CurveViewer />
+  </div>
+</Base>

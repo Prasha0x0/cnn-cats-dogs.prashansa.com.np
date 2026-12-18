@@ -1,0 +1,39 @@
+---
+import { imageRegistry } from '../../assets/generated/registry';
+import { camCases } from '../../data/run';
+const pairs = camCases.map((item) => ({
+  input: imageRegistry[5][`input-${item.column}`].src,
+  overlay: imageRegistry[5][`overlay-${item.column}`].src,
+  caption: `Column ${item.column}. Actual ${item.actual}. Predicted ${item.predicted}, ${item.score}% rounded. ${item.observation}`,
+  label: `Column ${item.column}, ${item.actual}`,
+}));
+---
+<section class="lab-card" id="grad-cam" aria-labelledby="cam-title">
+  <h2 id="cam-title">Reveal a saved map</h2>
+  <p class="lab-lead">Slide the boundary across the dog. The warm patch on its right marks a region linked to the Cat score.</p>
+  <div class="lab-controls" data-cases hidden role="group" aria-label="Saved test crops">
+    {pairs.map((pair, i) => <button type="button" data-input={pair.input} data-overlay={pair.overlay} data-caption={pair.caption} aria-pressed={i === 0 ? 'true' : 'false'}>{pair.label}</button>)}
+  </div>
+  <figure>
+    <svg class="lab-cam" viewBox="0 0 100 100" role="img" aria-labelledby="cam-image-title">
+      <title id="cam-image-title">Column 1. The saved overlay covers the left half of the original crop.</title>
+      <defs><clipPath id="cam-clip" clipPathUnits="userSpaceOnUse"><rect width="50" height="100" /></clipPath></defs>
+      <image href={pairs[0].input} width="100" height="100" />
+      <image href={pairs[0].overlay} width="100" height="100" clip-path="url(#cam-clip)" />
+      <line x1="50" x2="50" y1="0" y2="100" stroke="white" stroke-width=".65" />
+    </svg>
+    <figcaption class="lab-inspect" data-caption-text>{pairs[0].caption}</figcaption>
+  </figure>
+  <div data-work hidden>
+    <label>Width of saved overlay <span data-value>50%</span><input type="range" min="0" max="100" value="50" /></label>
+    <div class="lab-controls">
+      <button type="button" data-original>Original</button>
+      <button type="button" data-full>Full overlay</button>
+      <button type="button" data-reset>Reset reveal</button>
+    </div>
+  </div>
+  <p class="lab-credit">Fig. 5. The gallery shows the first six test crops in order. The script chose ResNet18 for the gallery using rounded test accuracy. <a href="https://www.kaggle.com/datasets/shaunthesheep/microsoft-catsvsdogs-dataset">Photos from Microsoft Cats and Dogs, via Kaggle</a>. <a href="/originals/grad_cam.png">Open original figure</a>.</p>
+  <p class="lab-note"><strong>For ML students.</strong> Each map starts at 3 × 3 in layer4. It uses gradients of the predicted class score. The script rescales each map on its own. The slider uncovers pixels from the saved composite. A warm region alone cannot establish what caused a prediction.</p>
+  <p role="status" class="lab-status"></p>
+</section>
+<script src="../../scripts/lab/cam-reveal.ts"></script>

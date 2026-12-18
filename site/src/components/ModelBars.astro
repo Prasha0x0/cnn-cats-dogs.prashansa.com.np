@@ -1,0 +1,17 @@
+---
+import { models, run } from '../data/run';
+interface Props { unit: 'count' | 'percent' }
+const counts = Astro.props.unit === 'count';
+const max = counts ? run.split.test : 100;
+---
+<figure class="model-bars">
+  <figcaption>{counts ? 'Correct answers' : 'Test accuracy'} <span>One split, one seed</span></figcaption>
+  {models.map(model => <div class:list={['bar-row',model.id]}>
+    <div class="bar-label"><strong>{model.name}</strong><b>{counts ? model.correct : model.percent.toFixed(1) + '%'}</b></div>
+    <svg viewBox={`0 0 ${max} 12`} preserveAspectRatio="none" aria-hidden="true">
+      <rect class="bar-track" width={max} height="12"/><rect class="bar-fill" width={counts ? model.correct : 100*model.accuracy} height="12"/>
+    </svg>
+    {!counts && <small>{model.correct} of {model.total} correct</small>}
+  </div>)}
+  <div class="bar-axis"><span>0</span><span>{counts ? max + ' test photos' : '100%'}</span></div>
+</figure>

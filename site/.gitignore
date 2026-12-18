@@ -1,0 +1,14 @@
+node_modules/
+.astro/
+dist/
+.wrangler/
+reports/
+src/assets/generated/
+public/originals/
+public/licences/
+public/og.png
+public/apple-touch-icon.png
+
+# Site data modules are source files.
+!src/data/
+!src/data/*.ts

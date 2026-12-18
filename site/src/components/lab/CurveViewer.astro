@@ -1,0 +1,23 @@
+---
+import { imageRegistry } from '../../assets/generated/registry';
+const panels = [
+  { key: 'loss', label: 'Loss', summary: 'The vertical axis shows cross-entropy loss. Lower values mean a smaller penalty. Scratch validation loss rises at epoch two, then generally falls.' },
+  { key: 'accuracy', label: 'Accuracy', summary: 'The vertical axis shows the fraction of correct answers. Higher values mean more correct answers. Scratch validation accuracy dips at epoch two, then generally rises.' },
+] as const;
+const first = imageRegistry[2].loss;
+---
+<section class="lab-card" id="curves" aria-labelledby="curves-title">
+  <h2 id="curves-title">Inspect the learning curves</h2>
+  <p class="lab-lead">Follow the solid blue line to the second epoch. The scratch model made less accurate predictions on the validation photos at this point.</p>
+  <div class="lab-controls" data-work hidden role="group" aria-label="Chart panel">
+    {panels.map(({key, label, summary}, i) => <button type="button" data-panel={label} data-src={imageRegistry[2][key].src} data-width={imageRegistry[2][key].width} data-height={imageRegistry[2][key].height} data-summary={summary} aria-pressed={i === 0 ? 'true' : 'false'}>{label}</button>)}
+    <button type="button" data-reset>Reset chart</button>
+  </div>
+  <figure>
+    <img class="lab-curve" src={first.src} width={first.width} height={first.height} alt={panels[0].summary} loading="lazy" />
+    <figcaption><strong>Fig. 2.</strong> <span data-summary>{panels[0].summary}</span> The horizontal axis shows epochs. Blue is the scratch CNN. Ochre is ResNet18. Dashed lines show training. Solid lines show validation. <a href="/originals/training_curves.png">Open original figure</a>.</figcaption>
+  </figure>
+  <p class="lab-note"><strong>For ML students.</strong> The scratch CNN ran for ten epochs and ResNet18 for three. The trainer saved weights when validation accuracy reached a new high. The repository contains the plot. The numeric history and the selected epoch are unavailable.</p>
+  <p role="status" class="lab-status"></p>
+</section>
+<script src="../../scripts/lab/curve-viewer.ts"></script>

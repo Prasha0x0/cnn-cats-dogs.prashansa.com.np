@@ -1,0 +1,16 @@
+---
+import { links } from '../data/run';
+interface Props { route: string }
+const { route } = Astro.props;
+const pages = [['Story','/'],['Talk','/talk/'],['Paper','/paper/'],['Lab','/lab/'],['About','/about/']];
+---
+<header class="site-header">
+  <div class="masthead">
+    <a class="brand" href="/"><img src="/favicon.svg" width="40" height="40" alt=""/>Cats and dogs</a>
+    <nav aria-label="Primary">{pages.map(([name,url]) =>
+      <a href={url} aria-current={route === url ? 'page' : undefined}>{name}</a>)}</nav>
+    <div class="utilities"><a href={links.repo}>GitHub</a><a href={links.colab}>Colab</a>
+      <label class="theme-control" hidden>Theme <select id="theme-select"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+    </div>
+  </div>
+</header>

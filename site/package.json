@@ -1,0 +1,41 @@
+{
+  "name": "cats-and-dogs-site",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "license": "0BSD",
+  "engines": {
+    "node": ">=26 <27"
+  },
+  "scripts": {
+    "assets": "node scripts/prepare-assets.mjs",
+    "dev": "npm run assets && astro dev",
+    "check": "npm run assets && astro check",
+    "build": "npm run assets && astro build && node scripts/build-headers.mjs",
+    "preview": "wrangler dev --ip 127.0.0.1",
+    "verify": "npm run check && npm run build",
+    "pdf": "node scripts/render-pdf.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/manrope": "5.3.2",
+    "@fontsource-variable/newsreader": "5.3.1",
+    "@fontsource/arimo": "5.3.1",
+    "@fontsource/courier-prime": "5.3.1",
+    "astro": "7.5.0",
+    "katex": "0.19.1"
+  },
+  "devDependencies": {
+    "@astrojs/check": "0.9.12",
+    "@axe-core/playwright": "4.14.1",
+    "@types/katex": "0.16.8",
+    "chrome-launcher": "1.2.3",
+    "fontkit": "2.0.4",
+    "lighthouse": "13.9.0",
+    "parse5": "8.1.1",
+    "pdf-lib": "1.17.1",
+    "playwright": "1.66.0",
+    "sharp": "0.35.6",
+    "typescript": "6.0.3",
+    "wrangler": "4.173.0"
+  }
+}

@@ -1,0 +1,229 @@
+---
+import Base from "../layouts/Base.astro";
+import Figure from "../components/Figure.astro";
+import MatrixTable from "../components/MatrixTable.astro";
+import ModelBars from "../components/ModelBars.astro";
+import Slide from "../components/talk/Slide.astro";
+import TalkControls from "../components/talk/TalkControls.astro";
+import { slides } from "../data/slides";
+import trainer from "../../../cnn_cats_dogs.py?raw";
+import "../styles/talk.css";
+import "../styles/talk-print.css";
+
+import { links } from "../data/run";
+const code = links.repo;
+const notebook = links.colab;
+const source = links.script;
+
+// Quote the repository's training step at build time, including its variable names.
+const lines = trainer.split(/\r?\n/);
+const backward = lines.findIndex(line => /\.backward\(\)/.test(line));
+const step = lines.findIndex((line, i) => i >= backward && /\b\w+\.step\(\)/.test(line));
+let forward = backward;
+while (forward >= 0 && !/=\s*(?:model|net)\s*\(/.test(lines[forward] ?? "")) forward--;
+if (forward < 0 || step < backward || step - forward > 25) {
+  throw new Error("Review the talk excerpt against the training loop in cnn_cats_dogs.py.");
+}
+const excerpt = lines.slice(forward, step + 1);
+const indent = Math.min(...excerpt.filter(line => line.trim()).map(line => line.search(/\S/)));
+const trainingStep = excerpt.map(line => line.slice(indent)).join("\n");
+---
+<Base title="Cats and dogs in 16 slides" description="Follow one dog through a PyTorch experiment. Compare the test counts, read the mistakes and inspect the saved Grad-CAM maps." route="/talk/">
+  <div class="talk" data-talk role="region" aria-label="Cats and dogs presentation" tabindex="-1">
+    <h1 class="talk-sr">Cats and dogs in 16 slides</h1>
+    <TalkControls />
+    <div class="talk-stack">
+      <Slide slide={slides[0]} kind="cover" photo={5}>
+        <div class="cover-copy">
+          <p class="talk-lead">Two PyTorch models on the same 600 test photos.</p>
+          <p>A scratch CNN, ResNet18 and a closer look with Grad-CAM.</p>
+          <p class="cover-author">Prashansa Tuladhar</p>
+          <div class="cover-links"><a href="/paper/">Read the paper</a><a href={code}>Project code</a></div>
+        </div>
+        <div class="cover-object">
+          <Figure compact id={5} variant="input-1" eager caption="Fig. 5, column 1. Test crop." />
+          <strong>Folder label <span>Dog</span></strong>
+        </div>
+      </Slide>
+
+      <Slide slide={slides[1]}>
+        <div class="talk-grid four verdict">
+          <div class="talk-card scratch"><b class="talk-value">451<span>/600</span></b><h3>Scratch CNN</h3><p>Correct test answers.</p></div>
+          <div class="talk-card transfer"><b class="talk-value">566<span>/600</span></b><h3>ResNet18</h3><p>Correct after fine-tuning.</p></div>
+          <div class="talk-card inspect"><b class="talk-value">115</b><h3>More right</h3><p>Difference in the totals.</p></div>
+          <div class="talk-card"><b class="talk-value">19⅙</b><h3>Percentage points</h3><p>Exact accuracy gap.</p></div>
+        </div>
+        <p class="talk-line">One split, one seed. Each model used its best validation checkpoint.</p>
+      </Slide>
+
+      <Slide slide={slides[2]} photo={5}>
+        <div class="talk-grid guided">
+          <div class="specimen">
+            <Figure compact id={5} variant="input-1" caption="Fig. 5, column 1. Folder label Dog." />
+          </div>
+          <div>
+            <p class="talk-label">Evaluation path</p>
+            <ol class="talk-list">
+              <li><strong>Resize to a square.</strong> This can change the shape of the animal.</li>
+              <li><strong>Take the center crop.</strong> Both models receive the same view.</li>
+              <li><strong>Normalize each color channel.</strong> Use the training recipe's fixed values.</li>
+            </ol>
+            <p class="talk-band"><strong>96 × 96 pixels</strong> · Red, green and blue (RGB)</p>
+          </div>
+        </div>
+      </Slide>
+
+      <Slide slide={slides[3]} photo={1}>
+        <div class="talk-grid three split-cards">
+          <div class="talk-card"><span class="talk-disc">1</span><h3>Train</h3><b class="talk-value">2,800</b><p>Change the weights.</p></div>
+          <div class="talk-card inspect"><span class="talk-disc">2</span><h3>Validate</h3><b class="talk-value">600</b><p>Choose the saved weights.</p></div>
+          <div class="talk-card"><span class="talk-disc">3</span><h3>Test</h3><b class="talk-value">600</b><p>Count the final answers.</p></div>
+        </div>
+        <div class="training-inset">
+          <Figure compact id={1} variant="tile-1" caption="Fig. 1, first training view. Dog." />
+          <p><strong>Training views can change.</strong><br />A crop, flip, turn or color change gives the model another view of a labelled photo.</p>
+        </div>
+      </Slide>
+
+      <Slide slide={slides[4]}>
+        <ol class="talk-flow">
+          <li><span class="talk-disc">1</span><h3>Read</h3><p>Start with the three color channels.</p><code>3 × 96 × 96</code></li>
+          <li class="inspect"><span class="talk-disc">2</span><h3>Filter</h3><p>Scan nearby pixels. Pool the responses after each block.</p></li>
+          <li><span class="talk-disc">3</span><h3>Average</h3><p>Reduce each final feature map to one value.</p><code>256 values</code></li>
+          <li><span class="talk-disc">4</span><h3>Score</h3><p>Give each class a score. Pick the larger one.</p><code>Cat · Dog</code></li>
+        </ol>
+        <p class="talk-band"><b>After block 1</b> &nbsp;32 × 48 × 48 &emsp; <b>After block 4</b> &nbsp;256 × 6 × 6</p>
+        <p class="talk-small">Read each shape as channels × height × width.</p>
+      </Slide>
+
+      <Slide slide={slides[5]}>
+        <div class="talk-grid two">
+          <div class="talk-card dark-card">
+            <p class="talk-label">Pretrained backbone</p><b class="talk-value">11,176,512</b><h3>Parameters for finding features</h3>
+            <div class="shortcut" role="img" aria-label="One block adds two paths. The input passes through convolutions and also through a shortcut.">
+              <span>Input</span><div><b>Convolutions</b><b>Shortcut</b></div><span>Add</span>
+            </div>
+          </div>
+          <div class="talk-card inspect">
+            <p class="talk-label">New output layer</p><b class="talk-value">1,026</b><h3>Parameters for scoring the classes</h3>
+            <p>The head reads 512 features. It gives a score for Cat and a score for Dog.</p>
+          </div>
+        </div>
+        <p class="talk-line">Both parts learned from the project photos. ImageNet already includes animal categories.</p>
+      </Slide>
+
+      <Slide slide={slides[6]}>
+        <div class="talk-grid code-layout">
+          <div class="code-card">
+            <p class="talk-label">PyTorch · training step</p>
+            <pre><code>{trainingStep}</code></pre>
+            <a href={`${source}#L${forward + 1}`}>Read the training loop</a>
+          </div>
+          <ol class="talk-list">
+            <li><strong>Predict.</strong> Give each photo a score for each class.</li>
+            <li><strong>Measure the loss.</strong> Compare the scores with the folder labels.</li>
+            <li><strong>Update.</strong> Work out how the weights affect the loss. Take one optimizer step.</li>
+          </ol>
+        </div>
+        <p slot="condition">Optimizer: AdamW · Loss: cross-entropy</p>
+      </Slide>
+
+      <Slide slide={slides[7]}>
+        <div class="talk-grid plot-layout">
+          <div class="chart-figure"><Figure compact id={2} variant="full" caption="Fig. 2. Loss and accuracy by epoch. Blue shows the scratch CNN. Ochre shows ResNet18." /></div>
+          <div class="talk-card">
+            <p class="talk-label">Read the lines</p>
+            <p><span class="line-key dashed"></span>Dashed: training</p><p><span class="line-key"></span>Solid: validation</p>
+            <hr /><h3>10 epochs</h3><p>Scratch CNN</p><h3>3 epochs</h3><p>ResNet18</p>
+          </div>
+        </div>
+        <p class="talk-band">At epoch two, scratch validation loss rises and validation accuracy falls.</p>
+      </Slide>
+
+      <Slide slide={slides[8]}>
+        <div class="talk-grid plot-layout">
+          <div class="score-chart">
+            <p class="talk-label">Test accuracy · 0 to 100%</p>
+            <ModelBars unit="percent" />
+          </div>
+          <div class="talk-card inspect"><b class="talk-value">115</b><h3>More correct in total</h3><p>Both models took the same test with the weights chosen on validation.</p></div>
+        </div>
+        <p class="talk-line">The totals leave open which individual photos changed from wrong to right.</p>
+      </Slide>
+
+      <Slide slide={slides[9]}>
+        <p class="talk-label">Fig. 3 · Actual classes down the rows, predictions across the columns</p>
+        <div class="talk-grid two matrix-pair">
+          <div><MatrixTable model="scratch" /></div>
+          <div><MatrixTable model="resnet" /></div>
+        </div>
+        <p class="talk-band">Of the <b>293 actual dogs</b>, the scratch CNN called <b>90</b> cats. ResNet18 called <b>14</b> cats.</p>
+      </Slide>
+
+      <Slide slide={slides[10]} photo={4}>
+        <div class="talk-grid guided">
+          <div class="photo-pair">
+            <Figure compact id={4} variant="tile-1" caption="Fig. 4, tile 1. Full resized view. Cat called Dog, 100% rounded." />
+            <Figure compact id={4} variant="tile-2" caption="Fig. 4, tile 2. Full resized view. Cat called Dog, 100% rounded." />
+          </div>
+          <div class="talk-card inspect"><h3>Start with the highest scores</h3><p>The strip ranks ResNet18's errors by prediction score before rounding. These tiles come first.</p><p>The model saw a center crop of each square.</p></div>
+        </div>
+        <p class="talk-line">The gallery uses the model with the higher rounded test accuracy.</p>
+      </Slide>
+
+      <Slide slide={slides[11]}>
+        <ol class="talk-flow">
+          <li><span class="talk-disc">1</span><h3>Select</h3><p>Take the score for the predicted class before softmax.</p></li>
+          <li><span class="talk-disc">2</span><h3>Trace</h3><p>Find the gradients of this score at ResNet18's last group of blocks.</p><code>layer4</code></li>
+          <li class="inspect"><span class="talk-disc">3</span><h3>Weight</h3><p>Average the gradients within each channel. Multiply each feature map by its weight.</p></li>
+          <li><span class="talk-disc">4</span><h3>Combine</h3><p>Sum the maps. Keep positive values with ReLU and resize the result.</p></li>
+        </ol>
+        <p class="talk-band">For the first dog, Grad-CAM traces the model's <b>Cat score</b>.</p>
+      </Slide>
+
+      <Slide slide={slides[12]} photo={5}>
+        <div class="talk-grid guided">
+          <div class="photo-pair">
+            <Figure compact id={5} variant="input-1" caption="Fig. 5, column 1. Input." />
+            <Figure compact id={5} variant="overlay-1" caption="Fig. 5, column 1. Saved overlay." />
+          </div>
+          <div class="talk-card inspect"><p class="talk-label">Actual Dog</p><h3>Predicted Cat</h3><b class="talk-value">56%</b><p>Rounded score for Cat.</p><hr /><p>The warmest patch lies to the right of the dog, on the background.</p></div>
+        </div>
+        <p class="talk-line">The original map has only 3 × 3 locations. The overlay enlarges it to fit the crop.</p>
+      </Slide>
+
+      <Slide slide={slides[13]} photo={5}>
+        <div class="talk-grid two case-grid">
+          <div><p class="talk-label">Column 1 · Actual Dog</p><h3>Called Cat, 56% rounded</h3>
+            <div class="photo-pair"><Figure compact id={5} variant="input-1" caption="Column 1 input." /><Figure compact id={5} variant="overlay-1" caption="Column 1 overlay." /></div>
+          </div>
+          <div><p class="talk-label">Column 2 · Actual Cat</p><h3>Called Cat, 100% rounded</h3>
+            <div class="photo-pair"><Figure compact id={5} variant="input-2" caption="Column 2 input." /><Figure compact id={5} variant="overlay-2" caption="Column 2 overlay." /></div>
+          </div>
+        </div>
+        <p class="talk-band">These crops sit next to each other in test order. Each map uses its own color scale.</p>
+      </Slide>
+
+      <Slide slide={slides[14]}>
+        <div class="talk-grid three">
+          <div class="talk-card inspect"><span class="talk-disc">1</span><h3>Same test</h3><p>On the same 600 photos, ResNet18 got <strong class="marked">115 more right in total</strong>.</p></div>
+          <div class="talk-card"><span class="talk-disc">2</span><h3>Different recipes</h3><p>The models differ in size, starting weights, learning rates and number of training epochs.</p></div>
+          <div class="talk-card"><span class="talk-disc">3</span><h3>One split, one seed</h3><p>A different set of photos or a different shuffle could change the gap.</p></div>
+        </div>
+        <p class="talk-line">Validation chose each checkpoint. Rounded test accuracy chose the model for the galleries.</p>
+      </Slide>
+
+      <Slide slide={slides[15]} kind="close">
+        <ol class="next-steps">
+          <li><span class="talk-disc">1</span><h3>Audit the photos</h3><p>Check the labels. Group related photos before the split.</p><a href="/paper/#limitations">Inspect the limits</a></li>
+          <li><span class="talk-disc">2</span><h3>Match the training</h3><p>Compare the same architecture with and without ImageNet weights.</p><a href="/lab/#shape-walk">Explore the models</a></li>
+          <li><span class="talk-disc">3</span><h3>Save the evidence</h3><p>Keep split paths, settings and predictions for each photo.</p><a href={notebook}>Open in Colab</a></li>
+        </ol>
+        <a class="closing-link" href="/paper/#reproduce">Read the paper's guide to repeating the experiment <span aria-hidden="true">→</span></a>
+      </Slide>
+    </div>
+  </div>
+</Base>
+<script>
+  import "../scripts/talk";
+</script>
