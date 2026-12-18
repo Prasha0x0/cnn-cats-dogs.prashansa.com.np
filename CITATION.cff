@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: "Please cite this project if you use it in your work."
+title: "Cats and dogs: a CNN from scratch and ResNet18 transfer learning with Grad-CAM"
+authors:
+  - given-names: Prashansa
+    family-names: Tuladhar
+repository-code: "https://github.com/Prasha0x0/cnn-cats-dogs.prashansa.com.np"
+url: "https://cnn-cats-dogs.prashansa.com.np"
+date-released: "2026-12-11"
+license: 0BSD

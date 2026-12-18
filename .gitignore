@@ -10,3 +10,9 @@ __pycache__/
 .ipynb_checkpoints/
 run.log
 .env
+
+# Website dependencies and build output
+/site/node_modules/
+/site/dist/
+/site/.astro/
+/site/.wrangler/
