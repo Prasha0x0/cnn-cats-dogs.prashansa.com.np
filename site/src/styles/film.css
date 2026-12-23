@@ -200,7 +200,7 @@
 .film-transcript a { color: #8a4b08; }
 .film [data-film-error] { padding: 8px 5vw; }
 
-@media (max-width: 719px) {
+@media (max-width: 719px) and (min-height: 521px) {
   .film-art {
     display: flex;
     flex-direction: column;
@@ -238,3 +238,11 @@
   .film-rail { background: CanvasText; }
 }
 @media print { .film { display: none; } }
+/* Phones in landscape: the picture, the line and the pause button share one short screen. */
+@media (max-height: 520px) and (min-width: 540px) {
+  .film-screen { height: max(260px, calc(100svh - var(--header, 60px))); }
+  .film-copy { font-size: clamp(1.5rem, 9.5svh, 2.6rem); }
+  .film-detail, .film-results { font-size: .82rem; margin-top: 6px; }
+  .film-count strong { font-size: 1.7rem; }
+  .film-count small { font-size: .8rem; }
+}

@@ -28,7 +28,7 @@ function mount(root: HTMLElement) {
   const scratch = get<HTMLElement>('[data-film-count="scratch"]');
   const resnet = get<HTMLElement>('[data-film-count="resnet"]');
   const errorText = get<HTMLElement>('[data-film-error]');
-  const phone = matchMedia('(max-width: 719px)');
+  const phone = matchMedia('(max-width: 719px) and (min-height: 521px)');
   const mode = new URLSearchParams(location.search).get('film');
   const capture = mode !== null && mode.trim() !== '' && Number.isFinite(Number(mode));
   const duration = Number(range.max);

@@ -20,7 +20,7 @@ const blocks = stages.scratch.slice(0, -1).map(s => {
       <div class="film-picture-space" aria-hidden="true">
         <div class="film-scene">
           {(wide || tall) && <picture class="film-poster">
-            {tall && <source media="(max-width: 719px)" srcset={tall} width="960" height="800"/>}
+            {tall && <source media="(max-width: 719px) and (min-height: 521px)" srcset={tall} width="960" height="800"/>}
             <img src={wide ?? tall} alt="" width={wide ? 1320 : 960} height={wide ? 1000 : 800}
               fetchpriority="high" decoding="async"/>
           </picture>}
