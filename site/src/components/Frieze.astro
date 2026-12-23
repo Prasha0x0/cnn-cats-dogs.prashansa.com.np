@@ -1,0 +1,120 @@
+---
+type Walk = 'yarn' | 'fetch' | 'fish' | 'homeward';
+interface Props { variant?: Walk | 'window' }
+const { variant = 'yarn' } = Astro.props;
+const sprites = {
+  catWalk: [
+    '..........a...a', '.aa.......aa.aa', 'aa........aaaaa', 'a.........aabca',
+    'aa.......aaaaaab', '.aa.aaaaaaaabba', '..aaaaaaaaaaab', '...aaaaaaaaaa',
+    '....aaa...aaa', '....aa.....aa', '...aa......a.a', '..aaa......a.aa'
+  ],
+  catSit: [
+    '.......a....a', '.......aa..aa', '.......aaaaaa', '.......acabba',
+    '.......aaaaaab', '......aaaabb', '.....aaaaabb', '....aaaaaaab',
+    'a..aaaaaaaab', 'aa.aaaaaaaba', '.aaaaaaaaaba', '..aaaaaaaaabaa'
+  ],
+  catStretch: [
+    '..aa', '.aa', '.a', '.aa', '..aaaa......a..a', '...aaaa.....aaaa',
+    '...aaaaaa..aaaca', '...aaaaaaaaaaaabb', '...aaa.aaaaaaaa', '..aaa.....aaaa',
+    '..aa.......aaaaa', '.aaa.........aaaa'
+  ],
+  dogWalk: [
+    '............dddd', '..d........daaddd', '.dd........daadcdd',
+    '.d.........daaddbbbc', '.dd.......ddaaddbbbc', '..dd.....ddddabbbb',
+    '...dddddddddddbb', '....dddddddddddb', '....ddda..dddddd',
+    '....dda....addd', '...dd.a....a..dd', '..ddd.aa...aa..dd'
+  ],
+  dogSniff: [
+    '..dd', '.dd', '.d', '.dd', '..dd.......dddd',
+    '...dddddddddaadd', '....ddddddddaacdd', '....ddddddddaaaddbbb',
+    '....ddd.dddddaaddbbbc', '....dda...dd..aabbbb',
+    '...dd.a....dd', '..ddd.aa...ddd'
+  ],
+  dogSit: [
+    '.......ddddd', '......daadddd', '......daadcddd', '......daaddbbbbc',
+    '......daaddbbbbb', '......daadbbb', '.....ddddddbb', '....dddddddbb',
+    '..d.dddddddbb', '.dd.dddddda.b', '.ddddddddda.b', '..ddddddddabbbb'
+  ],
+  yarn: ['..ttt', '.tbbtt', 'tttbbtt', 'tbttbtt', '.ttttt..tt', '..tttttt..t'],
+  ball: ['.ttt','tbbtt','ttbtt','tttbt','.ttt'],
+  fish: ['.b...b..b...a','aab..b..b..aa','.aaaaaaaaaaaa','aab..b..b..aa','.b...b..b...a']
+} as const;
+type Sprite = keyof typeof sprites;
+const walks: Record<Walk, readonly Sprite[]> = {
+  yarn: ['catStretch','yarn','dogSniff','catWalk'],
+  fetch: ['dogWalk','ball','catSit','dogSniff'],
+  fish: ['catWalk','fish','dogSit','catStretch'],
+  homeward: ['dogSit','catWalk','yarn','dogWalk','catSit','fish']
+};
+const steps = {
+  catWalk: [
+    ['....a.a...a.a','....a.aa..a.aa'],
+    ['.....aa..aa..a','.....aaa.aa..aa']
+  ],
+  dogWalk: [
+    ['....d.aa...d.d','....dd.aa..d.dd'],
+    ['.....dd.a.dd.a','.....ddd.a.dd.aa']
+  ],
+  dogSniff: [
+    ['....d.a...dd','....dd.aa.ddd'],
+    ['.....dda..d.a','.....ddd..dd.aa']
+  ]
+} as const;
+const colours: Record<string,string> = { a:'fur', b:'bib', c:'eye', d:'coat', t:'thread' };
+function draw(name: Sprite, frame = 0) {
+  let rows: readonly string[] = sprites[name];
+  if (frame && (name === 'catWalk' || name === 'dogWalk' || name === 'dogSniff')) {
+    rows = [...rows.slice(0,-2), ...steps[name][frame-1]];
+  }
+  const paths = new Map<string,string[]>();
+  rows.forEach((row,y) => {
+    for (const match of row.matchAll(/([abcdt])\1*/g)) {
+      const colour = colours[match[1]];
+      const runs = paths.get(colour) ?? [];
+      runs.push(`M${match.index} ${y}h${match[0].length}v1h-${match[0].length}z`);
+      paths.set(colour,runs);
+    }
+  });
+  return Array.from(paths, ([colour,runs]) => ({colour,d:runs.join('')}));
+}
+const pattern = `frieze-${variant}-${crypto.randomUUID()}`;
+const walk = variant === 'window' ? [] : walks[variant];
+const frames = [0,1,2];
+---
+{variant === 'window' ? (
+  <svg class="dusk-window" viewBox="0 0 300 158" role="img" aria-label="A cat and a floppy-eared dog sit together on a deep sill. Across the street, the last windows glow beneath a crescent moon." shape-rendering="crispEdges">
+    <path fill="#222d3a" d="M0 0h300v158H0z"/>
+    <path fill="#323c49" d="M9 0h3v158H9zm281 0h3v158h-3z"/>
+    <path fill="#111820" d="M29 7h242v130H29z"/>
+    <path fill="#546274" d="M36 13h228v107H36z"/>
+    <path fill="#67657a" d="M36 51h228v69H36z"/><path fill="#aa8174" d="M36 74h228v46H36z"/>
+    <path fill="#dba779" d="M36 92h228v28H36z"/>
+    <path fill="#ffdda6" d="M216 26h4v2h-2v7h2v2h6v2h-8v-2h-3v-3h-1v-6h2zM64 24h2v2h-2zm22 18h2v2h-2zm98-18h2v2h-2zm56 33h2v2h-2z"/>
+    <path fill="#454656" d="M36 94h13v-7h4v-9h6v9h16v-7h16v6h9v11h15V85h19v7h9v-6h21v9h9V78h13v7h9v12h18v-6h16v-8h13v6h22v31H36z"/>
+    <path fill="#2a323e" d="M36 106h24v-9h17v5h13v-8h18v10h25v-7h16v9h27v-8h22v-6h13v6h22v7h31v15H36z"/>
+    <path fill="#ffce80" d="M54 93h3v4h-3zm28-5h3v4h-3zm6 0h3v4h-3zm88 1h3v4h-3zm21 14h4v5h-4zm7 0h4v5h-4zm30-10h4v4h-4z"/>
+    <path fill="#1a222c" d="M144 12h7v108h-7zM36 57h228v4H36z"/>
+    <path fill="#876c54" d="M36 61h228v2H36zm115-48h2v107h-2z"/>
+    <path fill="#9f7957" d="M22 120h256v5H22z"/><path fill="#493c35" d="M18 125h264v6H18z"/>
+    <path fill="#151b22" d="M18 131h264v4H18zM32 135h5v15h-5zm232 0h5v15h-5z"/>
+    <g transform="translate(93 84) scale(3)">{draw('catSit').map(({colour,d}) => <path class={colour} d={d}/>)}</g>
+    <g transform="translate(197 78) scale(-3.5 3.5)">{draw('dogSit').map(({colour,d}) => <path class={colour} d={d}/>)}</g>
+  </svg>
+) : (
+  <svg class="pixel-frieze" width="100%" height="54" aria-hidden="true" focusable="false">
+    <defs>
+      {frames.map(frame => <pattern id={`${pattern}-${frame}`} patternUnits="userSpaceOnUse" width={walk.length*81} height="54">
+        <g transform="scale(3)">
+          {walk.map((name,i) => <g transform={`translate(${i*27+2} ${15-sprites[name].length})`}>
+            {draw(name,frame).map(({colour,d}) => <path class={colour} d={d}/>)}
+          </g>)}
+          {walk.map((_,i) => <g transform={`translate(${i*27} 0)`}>
+            <path class="stitch" d="M0 16h27v1H0zM2 2h2v1H2zm6-1h1v1H8zm12 1h2v1h-2z"/>
+            <path class="thread" d="M2 16h2v1H2zm12 1h2v1h-2z"/>
+          </g>)}
+        </g>
+      </pattern>)}
+    </defs>
+    {frames.map(frame => <rect class={`walk-frame frame-${frame}`} width="100%" height="54" fill={`url(#${pattern}-${frame})`}/>)}
+  </svg>
+)}

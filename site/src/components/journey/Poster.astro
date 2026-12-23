@@ -1,0 +1,23 @@
+---
+import type { ImageMetadata } from 'astro';
+
+interface Props {
+  state: string;
+  first: boolean;
+}
+
+const { state, first } = Astro.props;
+const files = import.meta.glob<ImageMetadata>('../../assets/scene/posters/*.webp', {
+  eager: true,
+  import: 'default',
+});
+const path = `../../assets/scene/posters/${state}-`;
+const wide = files[`${path}wide.webp`];
+const tall = files[`${path}tall.webp`];
+const base = wide ?? tall;
+---
+<picture class="j-poster" data-poster={state} hidden={!first} aria-hidden="true">
+  {tall && <source media="(max-width: 719px)" srcset={tall.src} />}
+  {base && <img src={base.src} width={base.width} height={base.height}
+    alt="" loading="lazy" decoding="async" fetchpriority="low" />}
+</picture>

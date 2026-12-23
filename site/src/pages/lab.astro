@@ -6,31 +6,35 @@ import Augmentation from '../components/lab/Augmentation.astro';
 import MatrixExplorer from '../components/lab/MatrixExplorer.astro';
 import CamReveal from '../components/lab/CamReveal.astro';
 import CurveViewer from '../components/lab/CurveViewer.astro';
+import entry from '../scripts/lab/index.ts?worker&url';
 import '../styles/lab.css';
+import '../components/lab/Comparisons.css';
 
 const activities = [
-  ['convolution', 'Apply a filter'],
-  ['shape-walk', 'Follow the tensor'],
-  ['augmentation', 'Change the training view'],
-  ['matrix', 'Read the counts'],
-  ['grad-cam', 'Reveal a saved map'],
-  ['curves', 'Inspect the learning curves'],
-];
+  ['convolution','Convolution','M9 9h30v30H9z M19 9v30m10-30v30M9 19h30M9 29h30'],
+  ['shape-walk','Shape walk','M4 25l20-9 20 9-20 9z M4 31l20 9 20-9 M4 19l20-9 20 9'],
+  ['augmentation','Augmentation','M6 14h27v26H6z M16 11l21-5 6 24-7 2 M9 35l8-10 5 6 4-4 4 6'],
+  ['matrix','Test counts','M7 8h12v12H7z M28 8h12v12H28z M7 28h12v12H7z M34 26l8 8-8 8-8-8z'],
+  ['grad-cam','Grad-CAM','M5 10h38v28H5z M23 6v36 M28 29l5-10 6 7'],
+  ['curves','Learning curves','M7 6v34h36 M11 30l7-12 7 6 7-11 9-4 M11 34l8-3 7 2 7-4 8-3']
+].map(([id,name,path],i) => ({id,name,path,number:String(i+1).padStart(2,'0')}));
 ---
-<Base title="Explore the experiment" route="/lab/" description="Try a filter on a photo. Follow both networks, read the test counts and inspect the saved ResNet18 maps.">
+<Base title="The photo lab" route="/lab/" description="Follow a pixel, change a training view and inspect the answers of two cat and dog models.">
   <div class="lab">
     <header class="lab-intro">
-      <h1>Explore the experiment</h1>
-      <p>Change the pixels yourself, then inspect what the two models did on the test photos.</p>
-      <nav aria-label="Choose an activity">
-        <ol>{activities.map(([id, label]) => <li><a href={`#${id}`}>{label}</a></li>)}</ol>
+      <div><h1>The photo lab</h1><p>Start at the rim of a dog's ear. Follow one pixel, roll a new crop or look inside a model's mistake.</p></div>
+      <nav class="lab-proof" aria-label="Preview the six activities">
+        {activities.map(({id,name,path,number}) => <a href={`#${id}`} aria-label={`${number} Open ${name}`}>
+          <svg viewBox="0 0 48 48" aria-hidden="true"><path d={path} /></svg><span>{number}</span>
+        </a>)}
       </nav>
     </header>
-    <Convolution />
-    <ShapeWalk />
-    <Augmentation />
-    <MatrixExplorer />
-    <CamReveal />
-    <CurveViewer />
+    <div class="lab-layout">
+      <nav class="lab-index" aria-label="Activity index">
+        {activities.map(({id,name,number}) => <a href={`#${id}`}><small>{number}</small>{name}<i aria-hidden="true"></i></a>)}
+      </nav>
+      <div class="lab-stages"><Convolution /><ShapeWalk /><Augmentation /><MatrixExplorer /><CamReveal /><CurveViewer /></div>
+    </div>
   </div>
+  <script is:inline type="module" src={entry}></script>
 </Base>

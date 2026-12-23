@@ -1,0 +1,61 @@
+---
+import path from "node:path";
+import sharp from "sharp";
+import { imageRegistry } from "../../assets/generated/registry";
+import { figureMeta, models } from "../../data/run";
+
+const asset = imageRegistry[2].accuracy;
+const { data, info } = await sharp(path.resolve("src/assets/generated/f2_accuracy.png"))
+  .flatten({background: "#fff"}).removeAlpha().toColourspace("srgb").raw().toBuffer({resolveWithObject: true});
+const { width, height, channels } = info;
+const offset = (x: number, y: number) => (y * width + x) * channels;
+
+// Find a horizontal axis spine in the saved Matplotlib panel.
+let longest = 0;
+let left = 0;
+let right = 0;
+for (let y = 0; y < height; y++) {
+  let start = 0;
+  for (let x = 0; x <= width; x++) {
+    const p = offset(x,y);
+    if (x < width && Math.max(data[p]!,data[p+1]!,data[p+2]!) < 165) continue;
+    const length = x - start;
+    if (length > longest) { longest = length; left = start; right = x - 1; }
+    start = x + 1;
+  }
+}
+if (longest < width * .65) throw Error("Cannot locate the accuracy plot axes in Fig. 2.");
+// The trainer plots epochs 1 through 10 on an ordinary linear axis.
+// Matplotlib adds 5% of the data range at each end.
+const epochX = left + (right-left) * (.05 + 1/(models[0].epochs-1)) / 1.1;
+let dipY = -1;
+let dipX = epochX;
+const halfWindow = Math.max(2,Math.round(longest*.006));
+for (let x = Math.round(epochX)-halfWindow; x <= Math.round(epochX)+halfWindow; x++) {
+  for (let y = 0; y < height; y++) {
+    const p = offset(x,y);
+    if (Math.abs(data[p]!-91) < 33 && Math.abs(data[p+1]!-141) < 33 &&
+        Math.abs(data[p+2]!-184) < 33 && data[p+2]!-data[p]! > 53 && y > dipY) {
+      dipY = y;
+      dipX = x;
+    }
+  }
+}
+if (dipY < 0) throw Error("Cannot locate the blue epoch-two trace in the saved accuracy panel.");
+const rail = width * .43;
+const labelX = width + width*.035;
+const elbowY = Math.min(height*.95,dipY + height*.09);
+---
+<figure class="accuracy-plot">
+  <svg viewBox={`0 0 ${width + rail} ${height}`} role="img" aria-label="Fig. 2, accuracy. The pointer marks the dip in the solid blue scratch validation curve at epoch two.">
+    <image href={asset.src} width={width} height={height}/>
+    <path d={`M ${dipX} ${dipY} l ${width*.035} ${elbowY-dipY} H ${labelX}`}
+      fill="none" stroke="#805006" stroke-width={width*.004}/>
+    <circle cx={dipX} cy={dipY} r={width*.009} fill="#fffdf7" stroke="#805006" stroke-width={width*.004}/>
+    <g fill="#1f2a33" font-family="Arimo, Arial, sans-serif" font-weight="700">
+      <text x={labelX} y={elbowY - height*.10} font-size={width*.055}>Epoch 2</text>
+      <text x={labelX} y={elbowY - height*.038} font-size={width*.032}>Scratch validation</text>
+    </g>
+  </svg>
+  <figcaption><a href={figureMeta[2].original}>Fig. 2 · Accuracy by epoch</a> · Solid lines show validation. Dashed lines show training.</figcaption>
+</figure>

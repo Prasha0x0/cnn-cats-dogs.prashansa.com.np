@@ -45,6 +45,7 @@ await writeFile(join(gen, 'registry.ts'), imports.join('\n') + '\nexport const i
 for (const pack of ['@fontsource-variable/newsreader','@fontsource-variable/manrope','@fontsource/arimo','@fontsource/courier-prime']) {
   await copyFile(join(fonts,pack,'LICENSE'), join(pub,'licences',pack.split('/')[1] + '.txt'));
 }
+await copyFile(join(fonts,'three/LICENSE'), join(pub,'licences','three.txt'));
 const mark = await readFile(join(pub,'favicon.svg'), 'utf8');
 await sharp(Buffer.from(mark)).resize(180,180).png().toFile(join(pub,'apple-touch-icon.png'));
 
@@ -63,13 +64,15 @@ function lettering(face, words, x, y, size, fill) {
   const scale = size/face.unitsPerEm;
   return '<g fill="' + fill + '" transform="translate(' + x + ' ' + y + ') scale(' + scale + ' ' + -scale + ')">' + paths.join('') + '</g>';
 }
-const card = '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">' +
-  '<rect width="1200" height="630" fill="#1f2a33"/><g transform="translate(1028 55) scale(1.6)">' + mark.replace(/<\/?svg[^>]*>/g,'') + '</g>' +
-  lettering(display,'Cats and dogs',62,150,92,'#fbebd3') +
-  lettering(ui,'451 vs 566 right out of 600',66,222,37,'#ffffff') +
-  lettering(ui,'Scratch CNN',66,330,27,'#cdd7df') + '<rect x="300" y="309" width="564" height="24" fill="#a9b6c2"/>' +
-  lettering(ui,'451',880,331,27,'#cdd7df') + lettering(ui,'ResNet18',66,407,27,'#ffce80') +
-  '<rect x="300" y="386" width="708" height="24" fill="#f1b34f"/>' + lettering(ui,'566',1024,408,27,'#ffce80') +
-  '<path d="M65 504H1135" stroke="#687580"/>' + lettering(ui,'cnn-cats-dogs.prashansa.com.np',66,565,24,'#fafaf6') + '</svg>';
-await sharp(Buffer.from(card)).png().toFile(join(pub,'og.png'));
-console.log('Prepared 5 originals, 38 measured crops, the edge example, 4 font notices and 2 icons/cards.');
+// The social card shows the opening scene. Its text sits in the free area at the left.
+const scene = await sharp(join(site,'src/assets/scene/posters/pets-wide.webp')).resize(1200,675).extract({ left:0, top:38, width:1200, height:630 }).toBuffer();
+const card = '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630">' +
+  '<defs><linearGradient id="s"><stop offset="0" stop-color="#10151c" stop-opacity=".94"/><stop offset=".42" stop-color="#10151c" stop-opacity=".7"/><stop offset=".62" stop-color="#10151c" stop-opacity="0"/></linearGradient></defs>' +
+  '<path d="M0 0h1200v630H0z" fill="url(#s)"/>' +
+  lettering(display,'Cat or',64,196,122,'#fbf4e4') + lettering(display,'dog?',64,310,122,'#fbf4e4') +
+  lettering(ui,'Two models, the same 600 photos',66,378,27,'#e8e0cf') +
+  lettering(ui,'Scratch CNN',66,452,25,'#cdd7df') + lettering(ui,'451 right',250,452,25,'#cdd7df') +
+  lettering(ui,'ResNet18',66,492,25,'#ffce80') + lettering(ui,'566 right',250,492,25,'#ffce80') +
+  '<path d="M66 526H400M66 530H400" stroke="#8b806b"/>' + lettering(ui,'cnn-cats-dogs.prashansa.com.np',66,570,21,'#c9c4b6') + '</svg>';
+await sharp(scene).composite([{ input: Buffer.from(card) }]).png({ palette:true, quality:92 }).toFile(join(pub,'og.png'));
+console.log('Prepared 5 originals, 38 measured crops, the edge example, 5 licence notices and 2 icons/cards.');

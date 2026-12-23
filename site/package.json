@@ -1,20 +1,24 @@
 {
   "name": "cats-and-dogs-site",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
   "license": "0BSD",
-  "engines": {
-    "node": ">=26 <27"
-  },
+  "engines": { "node": ">=26 <27" },
   "scripts": {
     "assets": "node scripts/prepare-assets.mjs",
     "dev": "npm run assets && astro dev",
     "check": "npm run assets && astro check",
-    "build": "npm run assets && astro build && node scripts/build-headers.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "build": "npm run assets && astro build && npm run pdf && node scripts/build-headers.mjs",
+    "pdf": "node scripts/render-pdf.mjs",
+    "posters": "node scripts/make-posters.mjs",
+    "audit": "node scripts/audit.mjs",
+    "shoot": "node scripts/shoot.mjs",
+    "check-links": "node scripts/check-links.mjs",
+    "verify": "npm run check && npm test && npm run build && npm run check-links",
     "preview": "wrangler dev --ip 127.0.0.1",
-    "verify": "npm run check && npm run build",
-    "pdf": "node scripts/render-pdf.mjs"
+    "deploy": "wrangler deploy"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "5.3.2",
@@ -22,12 +26,14 @@
     "@fontsource/arimo": "5.3.1",
     "@fontsource/courier-prime": "5.3.1",
     "astro": "7.5.0",
-    "katex": "0.19.1"
+    "katex": "0.19.1",
+    "three": "0.187.0"
   },
   "devDependencies": {
     "@astrojs/check": "0.9.12",
     "@axe-core/playwright": "4.14.1",
     "@types/katex": "0.16.8",
+    "@types/three": "0.187.0",
     "chrome-launcher": "1.2.3",
     "fontkit": "2.0.4",
     "lighthouse": "13.9.0",

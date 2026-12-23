@@ -1,37 +1,63 @@
 ---
-import StageTable from '../StageTable.astro';
-import { stages } from '../../data/run';
-const options = [
-  { key: 'scratch', label: 'Scratch CNN' },
-  { key: 'resnet', label: 'ResNet18' },
-] as const;
+import Stage from './Stage.astro';
+import { models, run, stages } from '../../data/run';
+
+const input = {name:'RGB input',shape:`3 × ${run.imgSize} × ${run.imgSize}`,parameters:0,operation:'Supply the three normalised colour channels.'};
+const sequences = models.map(m => [input,...stages[m.id]].map(s => ({
+  ...s, shape:s.shape.replace('logits','raw class scores'), operation:s.operation.replace('normalization','normalisation')
+})));
+const number = (n:number) => n.toLocaleString('en-GB');
+const sharedShape = stages.resnet[0].shape;
+const matches = sequences.map(rows => {
+  const step=rows.findIndex(s => s.shape===sharedShape);
+  return {step,name:rows[step].name,total:rows.slice(0,step+1).reduce((sum,s) => sum+s.parameters,0)};
+});
+const question=`Which model first reaches ${sharedShape} with fewer parameters?`;
 ---
-<section class="lab-card" id="shape-walk" aria-labelledby="shape-title">
-  <h2 id="shape-title">Follow the tensor</h2>
-  <p class="lab-lead">Start with three color channels. Step through a model to see how many maps it keeps and how wide each map is.</p>
-  <div data-work hidden>
-    <div class="lab-controls">
-      <label>Model
-        <select>{options.map(({key, label}) => <option value={key} data-stages={JSON.stringify(stages[key])}>{label}</option>)}</select>
-      </label>
-      <button type="button" data-prev>Previous stage</button>
-      <button type="button" data-next>Next stage</button>
-      <button type="button" data-reset>Reset stages</button>
-    </div>
-    <figure class="lab-stage">
-      <div class="lab-stage-track" aria-hidden="true"><span>Photo</span><span>Feature maps</span><span>Scores</span></div>
-      <figcaption>
-        <small data-index></small>
-        <h3 data-stage></h3>
-        <strong class="lab-number" data-shape></strong>
-        <p data-op></p>
-        <p data-params></p>
-      </figcaption>
-    </figure>
+<Stage id="shape-walk" plate="Plate 02 / Architecture" title="Walk through the layers" goal="Move the light along the network to compare map size, channels and parameters." challenge={question}>
+  <div slot="visual">
+    <div class="lab-buttons" data-interactive><button data-back>Previous</button><button data-next>Next stage</button><button data-reset>Reset</button></div>
+    {sequences.map((sequence,m) => <figure data-network={m} hidden={m!==0}>
+      <div class="network-field">{sequence.map((s,i) => {
+        const dims=s.shape.split('×').map(Number);
+        const maps=dims.length===3 ? dims[0] : parseInt(s.shape,10);
+        const radius=dims.length===3 ? 42*dims[2]/run.imgSize : 3;
+        const depth=radius*.43;
+        const rise=Math.min(170,(maps-1)*1.15);
+        return <div class="network-stop" data-active={i===0?'':undefined}>
+          <svg viewBox="0 0 96 250" role="img" aria-label={`${s.name}, ${s.shape}`}>
+            <path class="network-base" d="M0 213h96" />
+            {Array.from({length:maps},(_,k) => {
+              const y=191-rise*k/Math.max(1,maps-1);
+              return <path class="sheet-path" d={`M${48-radius} ${y} l${radius} ${-depth} ${radius} ${depth} ${-radius} ${depth} Z`} />;
+            })}
+            <circle cx="48" cy="213" r="4" />
+          </svg><span>{s.name}</span><small>{s.shape}</small>
+        </div>;
+      })}</div>
+      <figcaption>One sheet per channel. Map width and height share one scale. The gap between sheets varies so every stack fits.</figcaption>
+    </figure>)}
+    <label data-interactive>Stage<input data-step type="range" min="0" max={sequences[0].length-1} value="0" /></label>
   </div>
-  <p>Read each shape as channels × height × width. The input is 3 × 96 × 96. At the end, each model gives one score for Cat and one for Dog.</p>
-  <details><summary>Read both stage tables</summary><StageTable model="scratch" /><StageTable model="resnet" /></details>
-  <p class="lab-note"><strong>For ML students.</strong> A scratch convolution and its batch normalization have 9 × in × out + 3 × out trainable parameters. The count includes convolution biases and normalization scales and offsets. Running statistics are buffers. The ResNet18 stem produces 64 × 48 × 48 before max pooling.</p>
-  <p role="status" class="lab-status"></p>
-</section>
-<script src="../../scripts/lab/shape-walk.ts"></script>
+  <details data-first-match data-step-index={matches[1].step}><summary>Reveal the first matching stages</summary>
+    <div class="shape-comparison">{matches.map((m,i) => <div><strong>{models[i].name}</strong><span>{m.name}</span><p>{sharedShape}</p><b>{number(m.total)}</b><small> parameters so far</small></div>)}</div>
+    <p>ResNet18 reaches this shape with fewer parameters. Advance from its stem to layer1. The shape holds while the count rises.</p>
+  </details>
+  <div data-interactive>
+    <label>Model<select>{models.map((m,i) => <option value={m.id} data-sequence={JSON.stringify(sequences[i])}>{m.name}</option>)}</select></label>
+    <h3 data-name></h3><p class="lab-result" data-shape></p>
+    <label>Parameters so far<progress value="0" max="1"></progress></label><p data-count></p>
+    <details><summary>Operation at this stage</summary><p data-operation></p></details>
+  </div>
+  <details slot="strip"><summary>Read every stage in both models</summary>
+    {models.map((m,i) => <div class="lab-table-wrap" tabindex="0" role="region" aria-label={`${m.name} stages`}><table>
+      <caption>{m.id==='scratch'?'SimpleCNN':m.name}</caption><thead><tr>{['Stage','Operation','Output','Parameters'].map(h => <th scope="col">{h}</th>)}</tr></thead>
+      <tbody>{sequences[i].map(s => <tr><th scope="row">{s.name}</th><td>{s.operation}</td><td>{s.shape}</td><td>{number(s.parameters)}</td></tr>)}</tbody>
+      <tfoot><tr><th scope="row" colspan="3">Total</th><td>{number(m.parameters)}</td></tr></tfoot>
+    </table></div>)}
+  </details>
+  <div slot="note">
+    <p>We compare a convolutional neural network trained from scratch (SimpleCNN) with ResNet18. A tensor is an array of numbers. Read each shape as channels × height × width. Each filter makes a feature map. The head gives one raw score per class.</p>
+    <p>Each scratch convolution has 9 × input channels × output channels filter weights and one bias per output channel. Batch normalisation adds a scale and an offset per output channel. This gives 9 × in × out + 3 × out trainable parameters. Running statistics are buffers. The ResNet18 stem gives 64 × 48 × 48 before max pooling.</p>
+  </div>
+</Stage>

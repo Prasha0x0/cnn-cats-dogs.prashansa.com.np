@@ -1,52 +1,35 @@
 @media print {
-  @page { size: 13.333333in 7.5in; margin: 0; }
-
+  @page { size: 1280px 720px; margin: 0; }
   html:has(.talk), body:has(.talk) {
-    width: 13.333333in;
+    width: 1280px;
     margin: 0 !important;
     padding: 0 !important;
-    background: white;
     color-scheme: light;
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }
-  body:has(.talk) :is(header, footer, nav, dialog, .static-tools, .talk-toolbar, .talk-sr, .skip-link):not(.slide-heading, .slide-foot) {
-    display: none !important;
-  }
-  body:has(.talk) :is(main, .talk, .talk-stack),
-  body:has(.talk) :has(> main), body:has(.talk) main :has(.talk) {
+  body:has(.talk) :is(.site-header,.site-footer,.skip,.skip-link,.talk-toolbar,.talk-ticks,.talk-dialog,.static-tools,.talk-sr) { display: none !important; }
+  body:has(.talk) :is(main,.talk,.talk-stack), body:has(.talk) main :has(.talk) {
     display: block !important;
     position: static !important;
-    max-width: none !important;
-    max-height: none !important;
+    width: 1280px !important;
+    min-height: 0 !important;
     height: auto !important;
+    max-width: none !important;
     margin: 0 !important;
     padding: 0 !important;
-    border: 0 !important;
     overflow: visible !important;
-    box-shadow: none !important;
   }
-  body:has(.talk) .talk-slide,
-  body:has(.talk) .talk .talk-slide[hidden] {
+  body .talk .talk-slide, body .talk .talk-slide[hidden], .talk .talk-slide .talk-frame {
     display: block !important;
-    width: 13.333333in;
-    height: 7.5in;
+    width: 1280px;
+    height: 720px;
     margin: 0;
     padding: 0;
+    box-shadow: none;
     break-inside: avoid;
-    break-after: page;
   }
-  body:has(.talk) .talk-slide:last-child { break-after: auto; }
-  .talk .talk-frame {
-    position: relative;
-    width: 13.333333in;
-    height: 7.5in;
-    margin: 0;
-    outline: none;
-  }
-  .talk .talk-canvas { position: absolute; inset: 0; }
-  .talk .slide-foot, .talk .slide-heading { display: block !important; }
+  .talk-slide + .talk-slide { break-before: page; }
+  .talk-canvas { animation: none !important; }
   .talk a::after { content: none !important; }
-  .talk * { animation: none !important; transition: none !important; }
-  .talk-dialog::backdrop { display: none; }
 }

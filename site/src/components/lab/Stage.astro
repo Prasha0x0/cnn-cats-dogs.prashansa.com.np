@@ -1,0 +1,28 @@
+---
+interface Props {
+  id: string;
+  plate: string;
+  title: string;
+  goal: string;
+  challenge: string;
+}
+const { id, plate, title, goal, challenge } = Astro.props;
+---
+<section class="lab-stage" id={id} aria-labelledby={`${id}-title`}>
+  <header>
+    <span class="lab-label">{plate}</span>
+    <h2 id={`${id}-title`}>{title}</h2>
+    <p>{goal}</p>
+  </header>
+  <div class="lab-bench">
+    <div class="lab-view"><slot name="visual" /></div>
+    <div class="lab-panel">
+      <p class="lab-challenge"><strong>Try this</strong><span data-challenge>{challenge}</span></p>
+      <slot />
+      <p role="status" aria-atomic="true" class="lab-status"></p>
+      <details class="lab-ml"><summary>For ML students</summary><slot name="note" /></details>
+      {Astro.slots.has('credit') && <footer class="lab-credit"><slot name="credit" /></footer>}
+    </div>
+  </div>
+  <slot name="strip" />
+</section>

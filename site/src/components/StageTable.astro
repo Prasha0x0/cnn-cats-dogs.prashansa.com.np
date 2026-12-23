@@ -1,69 +1,19 @@
 ---
-import { stages } from '../data/run';
-
-interface Props { model: 'scratch' | 'resnet' }
+import { models, stages, type ModelId } from "../data/run";
+interface Props { model: ModelId }
 const { model } = Astro.props;
-const scratch = model === 'scratch';
 const rows = stages[model];
-const total = rows.reduce((sum, row) => sum + row.parameters, 0);
-const expected = scratch ? 1174690 : 11177538;
-if (total !== expected) throw new Error(`Stage counts for ${model} sum to ${total}. Expected ${expected}.`);
-const caption = scratch ? 'Table 2. SimpleCNN stages' : 'Table 3. ResNet18 stages';
-const number = (n: number) => n.toLocaleString('en-US');
+const data = models.find(m => m.id === model)!;
+const caption = model === "scratch" ? "Table 2. SimpleCNN stages" : "Table 3. ResNet18 stages";
 ---
 <div class="stage-block">
-  <p class="stage-hint">Scroll the table sideways to read all columns.</p>
-  <div class="stage-scroll" tabindex="0" role="region" aria-label={caption}>
+  <div class="paper-scroll stage-scroll" tabindex="0" role="region" aria-label={caption}>
     <table>
       <caption>{caption}</caption>
-      <thead><tr><th scope="col">Stage</th><th scope="col">Operation</th><th scope="col">Output per image</th><th scope="col" class="stage-count">Parameters</th></tr></thead>
-      <tbody>
-        {rows.map((row) => <tr><th scope="row">{row.name}</th><td>{row.operation}</td><td class="stage-shape">{row.shape}</td><td class="stage-count">{number(row.parameters)}</td></tr>)}
-      </tbody>
-      <tfoot><tr><th scope="row" colspan="3">Total trainable parameters</th><td class="stage-count">{number(total)}</td></tr></tfoot>
+      <thead><tr><th scope="col">Stage</th><th scope="col">Operation</th><th scope="col">Output per image</th><th scope="col" class="num">Parameters</th></tr></thead>
+      <tbody>{rows.map(row => <tr><th scope="row">{row.name}</th><td>{row.operation.replaceAll("normalization","normalisation")}</td>
+        <td>{row.shape.replace(/(\d+)\s*logits/,"$1 raw class scores")}</td><td class="num">{row.parameters.toLocaleString("en-GB")}</td></tr>)}</tbody>
+      <tfoot><tr><th scope="row" colspan="3">Total trainable parameters</th><td class="num">{data.parameters.toLocaleString("en-GB")}</td></tr></tfoot>
     </table>
   </div>
 </div>
-<style>
-  .stage-block { margin-block: var(--s-300); min-inline-size: 0; }
-  .stage-scroll { max-inline-size: 100%; overflow-x: auto; }
-  .stage-scroll:focus-visible {
-    outline: 2px solid var(--link);
-    outline-offset: 2px;
-    box-shadow: 0 0 0 4px var(--paper);
-  }
-  table {
-    width: 100%;
-    min-width: 34rem;
-    border-collapse: collapse;
-    font: 400 var(--body-size)/1.45 var(--font);
-    color: var(--body);
-    font-variant-numeric: tabular-nums;
-  }
-  caption {
-    padding-block-end: var(--s-100);
-    text-align: left;
-    font-weight: 700;
-    color: var(--ink);
-  }
-  th, td {
-    padding: var(--s-100);
-    border-block-end: 1px solid var(--border);
-    text-align: start;
-    vertical-align: top;
-  }
-  thead { background: var(--cover); color: var(--on-cover); }
-  tbody tr:nth-child(even) { background: var(--panel); }
-  .stage-count { text-align: end; }
-  .stage-shape { white-space: nowrap; }
-  tfoot { font-weight: 700; background: var(--cream); color: var(--ink); }
-  .stage-hint { display: none; }
-  @media screen and (max-width: 40rem) {
-    .stage-hint { display: block; font-size: var(--caption); color: var(--muted); }
-  }
-  @media print {
-    .stage-scroll { overflow: visible; }
-    table { min-width: 0; font-size: 9pt; }
-    th, td { padding: 4pt; }
-  }
-</style>
