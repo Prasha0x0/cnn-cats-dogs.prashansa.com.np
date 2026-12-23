@@ -13,15 +13,15 @@ import { presets, routeName, routes, selected, site, themes, withBrowser, withPr
 const { values } = parseArgs({ options: {
   only: { type: 'string' }, route: { type: 'string' }, preset: { type: 'string' },
 } });
-const parts = selected(values.only, ['axe', 'layout', 'scripts', 'lighthouse'], 'a check');
+const parts = selected(values.only, ['axe','layout','scripts','lighthouse'], 'a check');
 const pages = selected(values.route, routes, 'a route');
 const devices = selected(values.preset, Object.keys(presets), 'a preset');
-const widths = { desktop: [768, 1024, 1440], mobile: [320, 390] };
+const widths = { desktop: [768,1024,1440], mobile: [320,390] };
 const reports = join(site, 'reports');
 await mkdir(reports, { recursive: true });
-const acts = ['start', 'one-photo', 'blocks', 'scores', 'answers', 'look'];
-const sheet = ['split', 'filters', 'models', 'learning', 'errors', 'limits', 'continue'];
-const activities = ['convolution', 'shape-walk', 'augmentation', 'matrix', 'grad-cam', 'curves'];
+const acts = ['start','one-photo','blocks','scores','answers','look'];
+const sheet = ['split','filters','models','learning','errors','limits','continue'];
+const activities = ['convolution','shape-walk','augmentation','matrix','grad-cam','curves'];
 
 function report(label, data) {
   return writeFile(join(reports, `${label}.json`), JSON.stringify(data, null, 2), 'utf8');
@@ -29,7 +29,7 @@ function report(label, data) {
 
 async function scan(page, label) {
   const { violations } = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+    .withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']).analyze();
   if (violations.length) {
     await report(`axe-${label}`, violations);
     throw Error(`${label}: ${violations.map(issue => issue.id).join(', ')}`);
@@ -40,7 +40,7 @@ async function readWithoutScripts(page, route) {
   const main = page.locator('main');
   await main.getByRole('heading', { level: 1 }).first().waitFor();
   assert.ok((await main.innerText()).trim().length > 40, `${route}: missing text`);
-  const ids = route === '/' ? [...acts, ...sheet] : route === '/lab/' ? activities : [];
+  const ids = route === '/' ? [...acts,...sheet] : route === '/lab/' ? activities : [];
   for (const id of ids) {
     const section = page.locator(`#${id}`);
     await section.waitFor();
@@ -57,41 +57,80 @@ async function readWithoutScripts(page, route) {
   }
   if (route === '/paper/') {
     const text = (await main.innerText()).replaceAll(',', '');
-    for (const count of ['1174690', '11177538', '451', '566', '600']) assert.ok(text.includes(count), count);
+    for (const count of ['1174690','11177538','451','566','600']) assert.ok(text.includes(count), count);
   }
+}
+
+async function quiet(page) {
+  await page.evaluate(async () => {
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const running = () => document.getAnimations().filter(a => a.playState === 'running');
+    const pending = running();
+    for (const a of pending) {
+      const target = a.effect?.target;
+      if (!(a instanceof CSSTransition && a.transitionProperty === 'opacity' &&
+        target?.matches('#journey[data-tier="still"] .j-stills > .j-poster') &&
+        a.effect.getTiming().duration <= 350)) {
+        throw Error(`Unexpected animation in still mode: ${a.animationName || a.transitionProperty || a.id}`);
+      }
+    }
+    if (pending.length) {
+      await Promise.race([
+        Promise.all(pending.map(a => a.finished.catch(() => undefined))),
+        new Promise((_, reject) => setTimeout(() => reject(Error('Poster fade did not end')), 900)),
+      ]);
+    }
+    if (running().length) throw Error('Animation runs after still posters settled');
+  });
 }
 
 async function still(page) {
   await page.waitForFunction(() => document.documentElement.hasAttribute('data-still'));
   await page.evaluate(() => document.fonts.ready);
-  const running = () => document.getAnimations().filter(a => a.playState === 'running')
-    .map(a => a.animationName || a.transitionProperty || 'animation');
-  assert.deepEqual(await page.evaluate(running), [], 'Animation runs in still mode');
+  await quiet(page);
   await page.evaluate(() => scrollTo({ top: innerHeight, behavior: 'instant' }));
-  assert.deepEqual(await page.evaluate(running), [], 'Animation runs after scroll in still mode');
+  await quiet(page);
 }
 
-async function fallback(page) {
-  for (const id of acts) await page.locator(`#${id}`).waitFor();
-  const pictures = page.locator('img').filter({ visible: true });
-  await page.waitForFunction(() => [...document.images].some(img => {
-    const rect = img.getBoundingClientRect();
-    return /pets/i.test(img.currentSrc || img.src) && img.naturalWidth > 0 &&
-      rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.top < innerHeight &&
-      img.checkVisibility({ opacityProperty: true, visibilityProperty: true });
-  }), null, { timeout: 8000 });
-  assert.ok(await pictures.count(), 'Missing journey poster');
+async function liteMotion(page) {
+  const host = page.locator('#journey');
+  await host.locator('[data-act]').first().waitFor();
+  await page.waitForFunction(() => {
+    const image = document.querySelector('.j-stills [data-poster="pets"][data-on] img');
+    return image?.naturalWidth && image.checkVisibility({opacityProperty:true,visibilityProperty:true});
+  });
+  // Two fractional holds ensure the canvas itself is on screen for both shots.
+  const at = async fraction => {
+    await page.evaluate(v => {
+      const act = document.getElementById('start');
+      scrollTo({top:scrollY+act.getBoundingClientRect().top+(act.offsetHeight-innerHeight)*v,behavior:'instant'});
+    }, fraction);
+    await page.waitForFunction(() => document.querySelector('#journey')?.dataset.tier === 'lite');
+    const desired = Math.round(100 * (fraction-.16)/(.95-.16));
+    await page.waitForFunction(v => Math.abs(document.querySelector('#j-form').valueAsNumber-v)<=2, desired);
+    const canvas = host.locator('canvas[data-surface="lite"]');
+    const png = await canvas.evaluate(el => {
+      const data = el.getContext('2d').getImageData(0,0,el.width,el.height).data;
+      let occupied=0;
+      for(let k=3;k<data.length;k+=4) if(data[k]) occupied++;
+      if(occupied<100) throw Error('Empty point canvas');
+      return el.toDataURL('image/png');
+    });
+    return { png, shot: await canvas.screenshot() };
+  };
+  const a=await at(.35), b=await at(.78);
+  assert.notEqual(a.png,b.png,'2D drawing buffer did not change on scroll');
+  assert.ok(!a.shot.equals(b.shot),'Canvas screenshots did not change on scroll');
 }
 
-// Reduced motion is the default for this visitor, and their own choice comes first.
 async function chooseMotion(page) {
   const moving = value => page.waitForFunction(on => document.documentElement.hasAttribute('data-still') !== on, value);
   await page.evaluate(() => scrollTo(0, 0));
-  await page.getByRole('button', { name: 'Turn motion on' }).click();
+  await page.getByRole('button', { name:'Turn motion on' }).click();
   await moving(true);
   await page.reload();
   await moving(true);
-  await page.getByRole('button', { name: 'Pause motion' }).click();
+  await page.getByRole('button', { name:'Pause motion' }).click();
   await moving(false);
 }
 
@@ -99,250 +138,210 @@ async function checkTalk(page) {
   const slides = page.locator('section.talk-slide');
   const ids = await slides.evaluateAll(nodes => nodes.map(node => node.id));
   assert.equal(ids.length, 16);
-  for (const [key, index] of [['ArrowRight', 1], ['End', 15], ['Home', 0]]) {
+  for (const [key,index] of [['ArrowRight',1],['End',15],['Home',0]]) {
     await page.keyboard.press(key);
     await page.waitForURL(url => url.hash === '#' + ids[index]);
     await page.locator(`#${ids[index]} :is(h1,h2,h3):focus`).waitFor();
-    assert.equal(await slides.filter({ visible: true }).count(), 1);
+    assert.equal(await slides.filter({visible:true}).count(), 1);
   }
   await page.keyboard.press('o');
-  const link = page.locator(`a[href$="#${ids[7]}"]:visible`).last();
-  await link.click();
+  await page.locator(`a[href$="#${ids[7]}"]:visible`).last().click();
   await page.waitForURL(url => url.hash === '#' + ids[7]);
   await page.goBack();
   await page.locator(`#${ids[0]}`).waitFor();
-  // Phones keep the notes behind the More button. Focus must return to the button that opened the panel.
-  const more = page.getByRole('button', { name: 'More', exact: true });
-  const phone = await more.isVisible();
-  const opener = phone ? more : page.getByRole('button', { name: 'Notes', exact: true });
+  const more=page.getByRole('button',{name:'More',exact:true});
+  const phone=await more.isVisible();
+  const opener=phone?more:page.getByRole('button',{name:'Notes',exact:true});
   await opener.click();
-  if (phone) await page.getByRole('button', { name: 'Speaker notes' }).click();
+  if(phone) await page.getByRole('button',{name:'Speaker notes'}).click();
   await page.locator('[data-panel="notes"]').waitFor();
   await page.keyboard.press('Escape');
-  assert.ok(await opener.evaluate(el => el === document.activeElement), 'Focus did not return to the opener');
+  assert.ok(await opener.evaluate(el=>el===document.activeElement),'Focus did not return to the opener');
 }
 
 async function checkUpload(page) {
-  const group = page.locator('#convolution').locator('xpath=ancestor-or-self::*[self::section or self::article or @role="region"][1]');
+  const group=page.locator('#convolution').locator('xpath=ancestor-or-self::*[self::section or self::article or @role="region"][1]');
   await group.scrollIntoViewIfNeeded();
   await page.waitForLoadState('networkidle');
-  const bytes = await page.evaluate(() => {
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 96;
-    const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#0cdf26';
-    ctx.fillRect(0, 0, 96, 96);
+  const bytes=await page.evaluate(()=>{
+    const canvas=document.createElement('canvas');
+    canvas.width=canvas.height=96;
+    const ctx=canvas.getContext('2d');
+    ctx.fillStyle='#0cdf26';ctx.fillRect(0,0,96,96);
     return canvas.toDataURL().split(',')[1];
   });
-  const requests = [];
-  const record = request => {
-    if (/^https?:/.test(request.url())) requests.push(request.url());
-  };
-  page.on('request', record);
+  const requests=[];
+  const record=req=>{if(/^https?:/.test(req.url())) requests.push(req.url());};
+  page.on('request',record);
   try {
     await group.locator('input[type=file]').setInputFiles({
-      name: 'green.png', mimeType: 'image/png', buffer: Buffer.from(bytes, 'base64'),
+      name:'green.png',mimeType:'image/png',buffer:Buffer.from(bytes,'base64'),
     });
-    await page.waitForFunction(() => [...document.querySelectorAll('#convolution canvas')].some(canvas => {
-      const colour = canvas.getContext('2d')?.getImageData(48, 48, 1, 1).data;
-      return colour && colour[0] === 12 && colour[1] === 223 && colour[2] === 38;
+    await page.waitForFunction(()=>[...document.querySelectorAll('#convolution canvas')].some(canvas=>{
+      const c=canvas.getContext('2d')?.getImageData(48,48,1,1).data;
+      return c && c[0]===12 && c[1]===223 && c[2]===38;
     }));
     await page.waitForTimeout(250);
-    assert.deepEqual(requests, [], 'Photo selection started a request');
-  } finally { page.off('request', record); }
+    assert.deepEqual(requests,[],'Photo selection started a request');
+  } finally {page.off('request',record);}
 }
 
 async function browserCheck(browser, origin, job) {
-  const { route, preset, theme, part, width, mode, label } = job;
-  const ctx = await browser.newContext({
-    viewport: { ...presets[preset], width }, colorScheme: theme, serviceWorkers: 'block',
-    reducedMotion: mode === 'still' || part === 'layout' ? 'reduce' : 'no-preference',
-    javaScriptEnabled: mode !== 'static', hasTouch: preset === 'mobile',
+  const {route,preset,theme,part,width,mode,label}=job;
+  const ctx=await browser.newContext({
+    viewport:{...presets[preset],width},colorScheme:theme,serviceWorkers:'block',
+    reducedMotion:mode==='still'||part==='layout'?'reduce':'no-preference',
+    javaScriptEnabled:mode!=='static',hasTouch:preset==='mobile',
   });
-  const errors = [];
+  const errors=[];
   try {
-    const page = await ctx.newPage();
-    page.setDefaultTimeout(8000);
-    page.on('console', msg => {
-      if (msg.type() !== 'error') return;
-      if (route === '/404' && msg.location().url === origin + '/404' && /\b404\b/.test(msg.text())) return;
+    const page=await ctx.newPage();page.setDefaultTimeout(8000);
+    page.on('console',msg=>{
+      if(msg.type()!=='error') return;
+      if(route==='/404' && msg.location().url===origin+'/404' && /\b404\b/.test(msg.text())) return;
       errors.push(msg.text());
     });
-    page.on('pageerror', error => errors.push(error.message));
-    page.on('requestfailed', req => {
-      if (req.failure()?.errorText !== 'net::ERR_ABORTED') errors.push(`Failed request ${req.url()}`);
+    page.on('pageerror',e=>errors.push(e.message));
+    page.on('requestfailed',req=>{
+      if(req.failure()?.errorText!=='net::ERR_ABORTED') errors.push(`Failed request ${req.url()}`);
     });
-    page.on('request', req => {
-      if (/^https?:/.test(req.url()) && new URL(req.url()).origin !== origin) errors.push(`Remote request ${req.url()}`);
+    page.on('request',req=>{
+      if(/^https?:/.test(req.url()) && new URL(req.url()).origin!==origin) errors.push(`Remote request ${req.url()}`);
     });
-    page.on('response', res => {
-      if (res.status() >= 400 && !(route === '/404' && res.url() === origin + route && res.status() === 404)) {
+    page.on('response',res=>{
+      if(res.status()>=400 && !(route==='/404' && res.url()===origin+route && res.status()===404)) {
         errors.push(`${res.status()} ${res.url()}`);
       }
     });
-    const res = await page.goto(origin + route + (mode === 'fallback' ? '?gl=off' : ''));
-    assert.ok(res && (res.ok() || (route === '/404' && res.status() === 404)), `Cannot open ${route}`);
-    await page.evaluate(() => document.fonts.ready);
-    if (mode !== 'static') {
-      assert.equal(await page.evaluate(() => matchMedia('(prefers-color-scheme: dark)').matches), theme === 'dark');
+    const res=await page.goto(origin+route+(mode==='fallback'?'?gl=off':''));
+    assert.ok(res && (res.ok() || (route==='/404' && res.status()===404)),`Cannot open ${route}`);
+    await page.evaluate(()=>document.fonts.ready);
+    if(mode!=='static') {
+      assert.equal(await page.evaluate(()=>matchMedia('(prefers-color-scheme: dark)').matches),theme==='dark');
     }
-    if (part === 'axe') {
-      await scan(page, label);
-      if (route === '/talk/') {
-        const ids = await page.locator('section.talk-slide').evaluateAll(nodes => nodes.map(node => node.id));
-        for (const id of ids.slice(1)) {
+    if(part==='axe') {
+      await scan(page,label);
+      if(route==='/talk/') {
+        const ids=await page.locator('section.talk-slide').evaluateAll(nodes=>nodes.map(n=>n.id));
+        for(const id of ids.slice(1)) {
           await page.goto(`${origin}${route}#${id}`);
-          await page.locator(`#${id}`).waitFor();
-          await scan(page, `${label}-${id}`);
+          await page.locator(`#${id}`).waitFor();await scan(page,`${label}-${id}`);
         }
       }
-    } else if (part === 'layout') {
-      const actual = await page.evaluate(() => document.documentElement.scrollWidth);
-      assert.ok(actual <= width, `${label}: page width is ${actual}px`);
+    } else if(part==='layout') {
+      const actual=await page.evaluate(()=>document.documentElement.scrollWidth);
+      assert.ok(actual<=width,`${label}: page width is ${actual}px`);await still(page);
+    } else if(mode==='static') await readWithoutScripts(page,route);
+    else if(mode==='fallback') await liteMotion(page);
+    else if(mode==='still') {
       await still(page);
-    } else if (mode === 'static') {
-      await readWithoutScripts(page, route);
-    } else if (mode === 'fallback') {
-      await fallback(page);
-    } else if (mode === 'still') {
-      await still(page);
-      if (route === '/') await chooseMotion(page);
-    } else if (route === '/talk/') {
-      await checkTalk(page);
-    } else if (route === '/lab/') {
-      await checkUpload(page);
-    } else if (route === '/') {
-      const pause = page.getByRole('button', { name: /pause|stop motion|reduce motion/i }).first();
-      await pause.click();
+      if(route==='/') await chooseMotion(page);
+    } else if(route==='/talk/') await checkTalk(page);
+    else if(route==='/lab/') await checkUpload(page);
+    else if(route==='/') {
+      await liteMotion(page);
+      await page.getByRole('button',{name:/pause|stop motion|reduce motion/i}).first().click();
       await still(page);
     }
-    assert.deepEqual(errors, [], label);
-  } finally { await ctx.close(); }
+    assert.deepEqual(errors,[],label);
+  } finally {await ctx.close();}
 }
 
 async function httpChecks(origin) {
-  const absent = await fetch(origin + '/missing-release-check/', { headers: { Accept: 'text/html' } });
-  assert.equal(absent.status, 404);
-  assert.match(await absent.text(), /page not found|404/i);
-  for (const route of [...pages.filter(p => p !== '/404'), '/talk/cats-and-dogs-talk.pdf', '/paper/cats-and-dogs-paper.pdf']) {
-    const res = await fetch(origin + route);
-    assert.equal(res.status, 200, route);
-    const h = res.headers;
-    assert.equal(h.get('x-frame-options'), 'DENY');
-    assert.equal(h.get('x-content-type-options'), 'nosniff');
-    assert.equal(h.get('referrer-policy'), 'strict-origin-when-cross-origin');
-    assert.match(h.get('strict-transport-security') ?? '', /max-age=31536000/);
-    for (const policy of ['camera=()', 'microphone=()', 'geolocation=()', 'fullscreen=(self)']) {
+  const absent=await fetch(origin+'/missing-release-check/',{headers:{Accept:'text/html'}});
+  assert.equal(absent.status,404);assert.match(await absent.text(),/page not found|404/i);
+  for(const route of [...pages.filter(p=>p!=='/404'),'/talk/cats-and-dogs-talk.pdf','/paper/cats-and-dogs-paper.pdf']) {
+    const res=await fetch(origin+route);assert.equal(res.status,200,route);
+    const h=res.headers;
+    assert.equal(h.get('x-frame-options'),'DENY');
+    assert.equal(h.get('x-content-type-options'),'nosniff');
+    assert.equal(h.get('referrer-policy'),'strict-origin-when-cross-origin');
+    assert.match(h.get('strict-transport-security')??'',/max-age=31536000/);
+    for(const policy of ['camera=()','microphone=()','geolocation=()','fullscreen=(self)']) {
       assert.ok(h.get('permissions-policy')?.includes(policy));
     }
-    const csp = h.get('content-security-policy') ?? '';
-    for (const name of ['default-src', 'base-uri', 'object-src', 'frame-ancestors', 'form-action', 'frame-src']) {
-      assert.ok(csp.split(';').some(rule => rule.trim() === `${name} 'none'`), name);
+    const csp=h.get('content-security-policy')??'';
+    for(const name of ['default-src','base-uri','object-src','frame-ancestors','form-action','frame-src']) {
+      assert.ok(csp.split(';').some(rule=>rule.trim()===`${name} 'none'`),name);
     }
-    for (const name of ['connect-src', 'style-src', 'font-src']) {
-      assert.ok(csp.split(';').some(rule => rule.trim() === `${name} 'self'`), name);
+    for(const name of ['connect-src','style-src','font-src']) {
+      assert.ok(csp.split(';').some(rule=>rule.trim()===`${name} 'self'`),name);
     }
-    assert.match(csp, /(?:^|;\s*)script-src 'self'(?: 'sha256-[\w+/=]+')*(?:;|$)/);
-    assert.match(csp, /upgrade-insecure-requests/);
-    assert.match(csp, /img-src 'self' blob: data:/);
-    assert.deepEqual(h.get('cache-control')?.split(/,\s*/).sort(), ['max-age=0', 'must-revalidate', 'public']);
-    if (route.endsWith('.pdf')) {
-      assert.match(h.get('content-type') ?? '', /^application\/pdf/);
-      const doc = await PDFDocument.load(await res.arrayBuffer());
-      assert.ok(doc.getPageCount() > 0);
-      if (route.startsWith('/talk/')) {
-        assert.equal(doc.getPageCount(), 16);
-        assert.equal(doc.getAuthor(), 'Prashansa Tuladhar');
-      }
+    assert.match(csp,/(?:^|;\s*)script-src 'self'(?: 'sha256-[\w+/=]+')*(?:;|$)/);
+    assert.match(csp,/upgrade-insecure-requests/);
+    assert.match(csp,/img-src 'self' blob: data:/);
+    assert.deepEqual(h.get('cache-control')?.split(/,\s*/).sort(),['max-age=0','must-revalidate','public']);
+    if(route.endsWith('.pdf')) {
+      assert.match(h.get('content-type')??'',/^application\/pdf/);
+      const doc=await PDFDocument.load(await res.arrayBuffer());
+      assert.ok(doc.getPageCount()>0);
+      if(route.startsWith('/talk/')) {assert.equal(doc.getPageCount(),16);assert.equal(doc.getAuthor(),'Prashansa Tuladhar');}
     } else {
-      const asset = (await res.text()).match(/href="(\/_astro\/[^"]+\.css)"/)?.[1];
-      assert.ok(asset, `${route}: missing stylesheet`);
-      const css = await fetch(origin + asset, { method: 'HEAD' });
-      assert.equal(css.status, 200);
-      assert.deepEqual(css.headers.get('cache-control')?.split(/,\s*/).sort(), ['immutable', 'max-age=31536000', 'public']);
+      const asset=(await res.text()).match(/href="(\/_astro\/[^"]+\.css)"/)?.[1];
+      assert.ok(asset,`${route}: missing stylesheet`);
+      const css=await fetch(origin+asset,{method:'HEAD'});
+      assert.equal(css.status,200);
+      assert.deepEqual(css.headers.get('cache-control')?.split(/,\s*/).sort(),['immutable','max-age=31536000','public']);
     }
   }
 }
-
 function jobs(part) {
-  const result = [];
-  for (const route of pages) for (const preset of devices) for (const theme of themes) {
-    const modes = part === 'scripts'
-      ? ['static', 'active', 'still', ...(route === '/' ? ['fallback'] : [])] : ['active'];
-    for (const mode of modes) for (const width of part === 'layout' ? widths[preset] : [presets[preset].width]) {
-      result.push({ route, preset, theme, part, width, mode,
-        label: [part, routeName(route), preset, width, theme, mode].join('-') });
+  const result=[];
+  for(const route of pages) for(const preset of devices) for(const theme of themes) {
+    const modes=part==='scripts'?['static','active','still',...(route==='/'?['fallback']:[])]:['active'];
+    for(const mode of modes) for(const width of part==='layout'?widths[preset]:[presets[preset].width]) {
+      result.push({route,preset,theme,part,width,mode,label:[part,routeName(route),preset,width,theme,mode].join('-')});
     }
   }
   return result;
 }
-
-async function runPages(browser, origin, part) {
-  const queue = jobs(part);
-  const failures = [];
+async function runPages(browser,origin,part) {
+  const queue=jobs(part),failures=[];
   async function run() {
-    while (queue.length) {
-      const job = queue.shift();
-      try { await browserCheck(browser, origin, job); }
-      catch (error) {
-        failures.push(`${job.label}: ${error.message}`);
-        await report(`failure-${job.label}`, { job, error: error.stack });
-      }
+    while(queue.length) {
+      const job=queue.shift();
+      try {await browserCheck(browser,origin,job);}
+      catch(error) {failures.push(`${job.label}: ${error.message}`);await report(`failure-${job.label}`,{job,error:error.stack});}
     }
   }
-  await Promise.all(Array.from({ length: Math.min(queue.length, 4) }, run));
-  if (failures.length) throw Error(failures.join('\n'));
+  await Promise.all(Array.from({length:Math.min(queue.length,4)},run));
+  if(failures.length) throw Error(failures.join('\n'));
 }
-
-async function score(origin, route, preset) {
-  const gates = { performance: 95, accessibility: 100, 'best-practices': 100, seo: 100 };
-  const label = `lighthouse-${routeName(route)}-${preset}`;
-  const runs = [];
+async function score(origin,route,preset) {
+  const gates={performance:95,accessibility:100,'best-practices':100,seo:100};
+  const label=`lighthouse-${routeName(route)}-${preset}`,runs=[];
   try {
-    for (let i = 0; i < 3; i++) {
-      const chrome = await launch({ chromePath: chromium.executablePath(),
-        chromeFlags: ['--headless', '--disable-dev-shm-usage', '--no-sandbox'] });
+    for(let i=0;i<3;i++) {
+      const chrome=await launch({chromePath:chromium.executablePath(),chromeFlags:['--headless','--disable-dev-shm-usage','--no-sandbox']});
       try {
-        const result = await lighthouse(origin + route, { port: chrome.port, hostname: '127.0.0.1',
-          logLevel: 'error', onlyCategories: Object.keys(gates), output: 'json' },
-        preset === 'desktop' ? desktop : undefined);
-        assert.ok(result?.lhr, 'Missing Lighthouse report');
-        runs.push(result.lhr);
-        if (result.lhr.runtimeError) throw Error(result.lhr.runtimeError.message);
-        assert.equal(new URL(result.lhr.finalDisplayedUrl).pathname, route);
-      } finally { await chrome.kill(); }
+        const result=await lighthouse(origin+route,{port:chrome.port,hostname:'127.0.0.1',logLevel:'error',
+          onlyCategories:Object.keys(gates),output:'json'},preset==='desktop'?desktop:undefined);
+        assert.ok(result?.lhr,'Missing Lighthouse report');runs.push(result.lhr);
+        if(result.lhr.runtimeError) throw Error(result.lhr.runtimeError.message);
+        assert.equal(new URL(result.lhr.finalDisplayedUrl).pathname,route);
+      } finally {await chrome.kill();}
     }
-    for (const [category, minimum] of Object.entries(gates)) {
-      const scores = runs.map(run => run.categories[category]?.score);
-      assert.ok(scores.every(Number.isFinite), category);
-      const median = 100 * scores.sort((a, b) => a - b)[1];
-      console.log(`${label} ${category} ${median}`);
-      assert.ok(median >= minimum, `${label} ${category}: ${median} < ${minimum}`);
+    for(const [category,minimum] of Object.entries(gates)) {
+      const scores=runs.map(run=>run.categories[category]?.score);
+      assert.ok(scores.every(Number.isFinite),category);
+      const median=100*scores.sort((a,b)=>a-b)[1];
+      console.log(`${label} ${category} ${median}`);assert.ok(median>=minimum,`${label} ${category}: ${median} < ${minimum}`);
     }
-  } catch (error) {
-    await report(label, { error: error.stack, runs });
-    throw error;
-  }
+  } catch(error) {await report(label,{error:error.stack,runs});throw error;}
 }
-
-for (const part of parts) {
+for(const part of parts) {
   try {
-    if (part === 'lighthouse') {
-      if (values.route === '/404') throw Error('Choose an indexable route for Lighthouse.');
-      await withPreview(async origin => {
-        for (const route of pages.filter(route => route !== '/404')) {
-          for (const preset of devices) await score(origin, route, preset);
-        }
+    if(part==='lighthouse') {
+      if(values.route==='/404') throw Error('Choose an indexable route for Lighthouse.');
+      await withPreview(async origin=>{
+        for(const route of pages.filter(r=>r!=='/404')) for(const preset of devices) await score(origin,route,preset);
       });
     } else {
-      await withBrowser(async (origin, browser) => {
-        if (part === 'scripts') await httpChecks(origin);
-        await runPages(browser, origin, part);
-      });
+      await withBrowser(async(origin,browser)=>{
+        if(part==='scripts') await httpChecks(origin);
+        await runPages(browser,origin,part);
+      },part==='scripts'?['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']:[]);
     }
     console.log(`Passed ${part}.`);
-  } catch (error) {
-    await report(`failure-${part}`, { flags: values, error: error.stack });
-    throw error;
-  }
+  } catch(error) {await report(`failure-${part}`,{flags:values,error:error.stack});throw error;}
 }

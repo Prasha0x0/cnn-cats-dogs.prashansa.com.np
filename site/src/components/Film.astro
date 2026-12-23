@@ -1,0 +1,71 @@
+---
+import { camCases, figureMeta, links, models, run, stages } from '../data/run';
+import { DURATION } from '../scene/film-timeline';
+import '../styles/film.css';
+
+const assets = import.meta.glob<string>('../assets/scene/film/film-*.webp', {
+  eager: true, query: '?url', import: 'default',
+});
+const wide = assets['../assets/scene/film/film-wide.webp'];
+const tall = assets['../assets/scene/film/film-tall.webp'];
+const photo = camCases[0];
+const blocks = stages.scratch.slice(0, -1).map(s => {
+  const [maps, height, width] = s.shape.split('×').map(Number);
+  return `${run.imgSize ** 2 / (height! * width!)} of ${maps}`;
+});
+---
+<section id="film" class="film" aria-label="One photo through two models" tabindex="0" data-state="waiting">
+  <div class="film-screen">
+    <div class="film-window">
+      <div class="film-art" data-poster={wide && tall ? 'yes' : 'no'}>
+        <div class="film-scene" aria-hidden="true"></div>
+        <div class="film-copy" aria-hidden="true">
+          <p class="film-title" data-film-title>Cat or dog?</p>
+          <div class="film-results" data-film-results hidden>
+            <p><strong data-film-scratch></strong><span>Trained from scratch</span></p>
+            <p><strong data-film-resnet></strong><span>ResNet18, trained on ImageNet first</span></p>
+          </div>
+          <p class="film-detail" data-film-detail hidden></p>
+        </div>
+        {(wide || tall) && <picture class="film-poster" aria-hidden="true">
+          {tall && <source media="(max-width: 719px)" srcset={tall} width="1080" height="1350"/>}
+          <img src={wide ?? tall} alt="" width={wide ? 1920 : 1080} height={wide ? 1080 : 1350}
+            fetchpriority="high" decoding="async"/>
+        </picture>}
+      </div>
+    </div>
+    <div class="film-tools">
+      <button type="button" data-film-toggle hidden>Pause</button>
+      <div class="film-transport">
+        <span data-film-label aria-hidden="true">Pets</span>
+        <input data-film-range type="range" min="0" max={DURATION} step="any" value="0"
+          aria-label="Film time in seconds" hidden/>
+      </div>
+      <a href="#start">Skip to the story</a>
+      <details class="film-reading">
+        <summary>Read the film</summary>
+        <div class="film-transcript" tabindex="0" role="region" aria-label="Film transcript">
+          <p><strong>Cat or dog?</strong> Points drift across the paper. They gather into a sitting cat and dog.</p>
+          <p><strong>You see a dog.</strong> The points form a real test photo.
+            A model sees {(run.imgSize ** 2).toLocaleString('en-GB')} pixels.</p>
+          <p><strong>It looks for patterns, block by block.</strong> The stacks show {blocks.join(', ')} maps.
+            This is an illustration with example filters. The map counts come from the scratch model.</p>
+          <p><strong>Then it picks one answer.</strong> Each map becomes one average. The last layer uses the
+            averages to give two scores. The two heads show the possible answers. The archive gives no
+            scratch model score for this dog.</p>
+          <p><strong>{run.split.test} test photos. Two models.</strong> Each dot stands for one answer.
+            The model trained from scratch got {models[0].correct} right. ResNet18 trained on ImageNet
+            first and got {models[1].correct} right. One split, one seed.</p>
+          <p><strong>ResNet18 called this dog a cat.</strong> Its Cat probability rounds to {photo.score}%.
+            The strongest signal lay beside the dog. High ground shows a stronger Grad-CAM response
+            for Cat. We estimated the {run.cam.side} × {run.cam.side} map from the colours in
+            <a href={figureMeta[5].original}>the saved figure</a>.</p>
+          <p><strong>Cats and dogs.</strong> The points form the two pets again. Scroll to follow one photo.</p>
+          <p>Photo from <a href={links.dataset}>Microsoft Cats and Dogs, via Kaggle</a>.</p>
+        </div>
+      </details>
+    </div>
+  </div>
+  <p data-film-error hidden>The film could not load. Read the film or skip to the story.</p>
+</section>
+<script src="../scripts/film.ts"></script>
