@@ -95,6 +95,8 @@ async function still(page) {
 async function liteMotion(page) {
   const host = page.locator('#journey');
   await host.locator('[data-act]').first().waitFor();
+  // The film comes first on the page.
+  await host.evaluate(el => el.scrollIntoView({ behavior: 'instant' }));
   await page.waitForFunction(() => {
     const image = document.querySelector('.j-stills [data-poster="pets"][data-on] img');
     return image?.naturalWidth && image.checkVisibility({opacityProperty:true,visibilityProperty:true});
@@ -121,6 +123,30 @@ async function liteMotion(page) {
   const a=await at(.35), b=await at(.78);
   assert.notEqual(a.png,b.png,'2D drawing buffer did not change on scroll');
   assert.ok(!a.shot.equals(b.shot),'Canvas screenshots did not change on scroll');
+}
+
+// The film plays by itself for every visitor. Its pause button works, and the choice is kept.
+async function checkFilm(page) {
+  const film = page.locator('#film');
+  const state = value => page.waitForFunction(v => document.querySelector('#film')?.dataset.state === v, value, { timeout: 15000 });
+  const shot = () => film.locator('canvas').first().screenshot();
+  await page.evaluate(() => scrollTo(0, 0));
+  await state('playing');
+  const first = await shot();
+  await page.waitForFunction(start => Math.abs(document.querySelector('#film input[type=range]').valueAsNumber - start) > 0,
+    await film.locator('input[type=range]').evaluate(el => el.valueAsNumber));
+  await page.waitForTimeout(2500);
+  assert.ok(!first.equals(await shot()), 'The film picture does not change');
+  await film.getByRole('button', { name: /pause/i }).click();
+  await state('paused');
+  const held = await shot();
+  await page.waitForTimeout(700);
+  assert.ok(held.equals(await shot()), 'The film moves while it is paused');
+  await page.reload();
+  await state('paused');
+  await film.getByRole('button', { name: /play/i }).click();
+  await state('playing');
+  await page.evaluate(() => localStorage.removeItem('cats-dogs-film'));
 }
 
 async function chooseMotion(page) {
@@ -213,7 +239,8 @@ async function browserCheck(browser, origin, job) {
         errors.push(`${res.status()} ${res.url()}`);
       }
     });
-    const res=await page.goto(origin+route+(mode==='fallback'?'?gl=off':''));
+    // axe reads a held film frame. A line in the middle of a fade has no fixed contrast.
+    const res=await page.goto(origin+route+(mode==='fallback'?'?gl=off':part==='axe'&&route==='/'?'?film=0':''));
     assert.ok(res && (res.ok() || (route==='/404' && res.status()===404)),`Cannot open ${route}`);
     await page.evaluate(()=>document.fonts.ready);
     if(mode!=='static') {
@@ -234,11 +261,13 @@ async function browserCheck(browser, origin, job) {
     } else if(mode==='static') await readWithoutScripts(page,route);
     else if(mode==='fallback') await liteMotion(page);
     else if(mode==='still') {
+      if(route==='/') await checkFilm(page);
       await still(page);
       if(route==='/') await chooseMotion(page);
     } else if(route==='/talk/') await checkTalk(page);
     else if(route==='/lab/') await checkUpload(page);
     else if(route==='/') {
+      await checkFilm(page);
       await liteMotion(page);
       await page.getByRole('button',{name:/pause|stop motion|reduce motion/i}).first().click();
       await still(page);

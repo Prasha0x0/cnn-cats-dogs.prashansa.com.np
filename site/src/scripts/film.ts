@@ -1,5 +1,5 @@
 import type { FilmData, FilmQuality, FilmStage } from '../scene/film-data';
-import type { filmAt as sampleTimeline } from '../scene/film-timeline';
+import type { FilmFrame } from '../scene/film-timeline';
 
 declare global {
   interface Window {
@@ -15,16 +15,19 @@ function mount(root: HTMLElement) {
   const get = <T extends HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
   const art = get<HTMLElement>('.film-art');
   const slot = get<HTMLElement>('.film-scene');
+  const panels = Array.from(root.querySelectorAll<HTMLElement>('.film-cue'));
+  const heights = new Float32Array(panels.length);
+  const levels = new Float32Array(panels.length).fill(-1);
   const button = get<HTMLButtonElement>('[data-film-toggle]');
+  const action = get<HTMLElement>('[data-film-action]');
+  const transport = get<HTMLElement>('.film-transport');
   const range = get<HTMLInputElement>('[data-film-range]');
   const label = get<HTMLElement>('[data-film-label]');
-  const title = get<HTMLElement>('[data-film-title]');
-  const detail = get<HTMLElement>('[data-film-detail]');
-  const results = get<HTMLElement>('[data-film-results]');
-  const scratch = get<HTMLElement>('[data-film-scratch]');
-  const resnet = get<HTMLElement>('[data-film-resnet]');
+  const maps = get<HTMLElement>('[data-film-maps]');
+  const pooling = get<HTMLElement>('[data-film-pooling]');
+  const scratch = get<HTMLElement>('[data-film-count="scratch"]');
+  const resnet = get<HTMLElement>('[data-film-count="resnet"]');
   const errorText = get<HTMLElement>('[data-film-error]');
-  const copy = get<HTMLElement>('.film-copy');
   const phone = matchMedia('(max-width: 719px)');
   const mode = new URLSearchParams(location.search).get('film');
   const capture = mode !== null && mode.trim() !== '' && Number.isFinite(Number(mode));
@@ -36,64 +39,94 @@ function mount(root: HTMLElement) {
   let globalPause = saved('cats-dogs-still') === '1';
   let lite = mode === 'lite';
   let loaded = false, left = false, failed = false;
-  let visible = false, ratio = 0, journeyOwns = false;
+  let visible = false, journeyOwns = false;
   let gate = Boolean((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData);
   const quality: FilmQuality = { density: Math.min(1.4, devicePixelRatio || 1), half: false };
   let stage: FilmStage | undefined, canvas: HTMLCanvasElement | undefined;
   let data: FilmData | undefined, timeline: typeof import('../scene/film-timeline') | undefined;
   let pending: Promise<void> | undefined, generation = 0;
-  let raf = 0, previous = 0, releaseTimer = 0;
-  let cue = -1, lastOpacity = '', lastTick = -1;
+  let raf = 0, previous = 0, releaseTimer = 0, lastTick = -1;
+  let copyHeight = '', maxHeight = '';
 
   function words(el: HTMLElement, value: string) {
     if (el.textContent !== value) el.textContent = value;
   }
   const wantsPlay = () => !ownPause && !held && !globalPause;
   const canRun = () => loaded && !gate && !left && !failed && !document.hidden && visible && !journeyOwns;
-  function controls() {
-    const waiting = !stage || gate || !loaded;
-    root.dataset.state = wantsPlay() && canRun() && stage ? 'playing'
-      : wantsPlay() && waiting && !failed ? 'waiting' : 'paused';
-    words(button, gate || !wantsPlay() ? 'Play' : 'Pause');
-    button.setAttribute('aria-label', `${button.textContent} film`);
-    button.hidden = false;
-  }
 
-  function draw() {
-    if (!stage || !timeline) return;
-    const frame: ReturnType<typeof sampleTimeline> = timeline.filmAt(time, phone.matches);
-    stage.draw(frame);
-    if (cue !== frame.cue) {
-      cue = frame.cue;
-      words(title, timeline.cues[cue]!);
-      results.hidden = cue !== 5;
-      detail.hidden = ![3, 4, 5, 7, 8].includes(cue);
-      words(detail, cue === 4 ? 'Two possible answers' : cue === 5 ? 'One split, one seed'
-        : cue === 7 ? 'ResNet18 Grad-CAM' : cue === 8 ? 'Scroll to follow one photo' : '');
+  function controls() {
+    root.dataset.state = wantsPlay() && canRun() && stage ? 'playing'
+      : wantsPlay() && (!stage || gate || !loaded) && !failed ? 'waiting' : 'paused';
+    const next = gate || !wantsPlay() ? 'Play' : 'Pause';
+    words(action, next);
+    button.dataset.action = next.toLowerCase();
+    button.setAttribute('aria-label', `${next} film`);
+    button.hidden = false;
+    transport.hidden = false;
+  }
+  function layout(current: number, other: number, opacity: number) {
+    const height = `${Math.ceil(heights[other]! * (1 - opacity) + heights[current]! * opacity)}px`;
+    if (height !== copyHeight) {
+      art.style.setProperty('--copy-height', height);
+      copyHeight = height;
     }
-    if (cue === 3) words(detail, `${frame.maps} maps · Illustration with example filters`);
-    if (cue === 5) {
-      words(scratch, `${frame.scratch} right`);
-      words(resnet, `${frame.resnet} right`);
+  }
+  function measure() {
+    let max = 0;
+    for (let i = 0; i < panels.length; i++) {
+      heights[i] = panels[i]!.offsetHeight;
+      max = Math.max(max, heights[i]!);
     }
-    const opacity = frame.opacity.toFixed(3);
-    if (lastOpacity !== opacity) {
-      copy.style.opacity = opacity;
-      copy.style.transform = `translateY(${(1 - frame.opacity) * 5}px)`;
-      lastOpacity = opacity;
+    const maximum = `${max}px`;
+    if (maximum !== maxHeight) {
+      art.style.setProperty('--max-copy', maximum);
+      maxHeight = maximum;
+    }
+    const frame = timeline?.filmAt(time, phone.matches);
+    layout(frame?.cue ?? 0, frame?.otherCue ?? 0, frame?.opacity ?? 1);
+  }
+  const captions = new ResizeObserver(measure);
+  for (const panel of panels) captions.observe(panel);
+
+  function showFrame(frame: FilmFrame) {
+    for (let i = 0; i < panels.length; i++) {
+      const value = i === frame.cue ? Math.max(0, 2 * frame.opacity - 1) : i === frame.otherCue ? Math.max(0, 1 - 2 * frame.opacity) : 0;
+      const level = Math.round(value * 1000);
+      if (levels[i] === level) continue;
+      levels[i] = level;
+      const style = panels[i]!.style;
+      style.opacity = String(level / 1000);
+      style.visibility = level ? 'visible' : 'hidden';
+      style.pointerEvents = level >= 500 ? 'auto' : 'none';
+    }
+    layout(frame.cue, frame.otherCue, frame.opacity);
+    if (frame.cue === 3 || frame.otherCue === 3) {
+      words(maps, frame.maps ? `${frame.maps} maps · ` : '');
+    }
+    if (frame.cue === 4 || frame.otherCue === 4) {
+      words(pooling, frame.label === 'two scores' ? 'Two possible answers' : 'One average per map');
+    }
+    if (frame.cue === 5 || frame.otherCue === 5) {
+      words(scratch, String(frame.scratch));
+      words(resnet, String(frame.resnet));
     }
     words(label, frame.label);
-    const tick = Math.floor(frame.time * 30);
+    const tick = Math.round(frame.time * 100);
     if (tick !== lastTick) {
       lastTick = tick;
       range.value = String(frame.time);
-      range.style.setProperty('--played', `${frame.progress * 100}%`);
+      transport.style.setProperty('--played', `${frame.progress * 100}%`);
       range.setAttribute('aria-valuetext', `${frame.time.toFixed(1)} seconds, ${frame.label}`);
     }
   }
+  function draw(force = false) {
+    if (!stage || !timeline) return;
+    const frame = timeline.filmAt(time, phone.matches);
+    stage.draw(frame, force);
+    showFrame(frame);
+  }
   function stopClock() {
-    cancelAnimationFrame(raf);
-    raf = 0; previous = 0;
+    cancelAnimationFrame(raf); raf = 0; previous = 0;
   }
   function animate(now: number) {
     raf = 0;
@@ -103,7 +136,6 @@ function mount(root: HTMLElement) {
     draw();
     raf = requestAnimationFrame(animate);
   }
-
   function release() {
     generation++;
     stopClock();
@@ -114,11 +146,9 @@ function mount(root: HTMLElement) {
     delete art.dataset.live;
     controls();
   }
-
   function fallback() {
     if (lite) return;
     lite = true;
-    // Keep the last drawn canvas on the plate until the replacement has drawn.
     generation++;
     stopClock();
     queueMicrotask(sync);
@@ -147,7 +177,7 @@ function mount(root: HTMLElement) {
           const full = await import('../scene/film-stage');
           if (ticket !== generation || !canRun()) return;
           replacement = full.createFilmStage(fresh, data, { gl, quality, onTooSlow: fallback });
-          replacement.draw(clock.filmAt(time, phone.matches));
+          replacement.draw(clock.filmAt(time, phone.matches), true);
         } catch {
           replacement?.dispose();
           replacement = undefined;
@@ -165,16 +195,16 @@ function mount(root: HTMLElement) {
         const cpu = await import('../scene/film-lite');
         if (ticket !== generation || !canRun()) return;
         replacement = cpu.createFilmStage(fresh, data, { quality, onTooSlow: fallback });
+        replacement.draw(clock.filmAt(time, phone.matches), true);
       }
       if (!replacement || ticket !== generation || !canRun()) return;
       const old = stage, oldCanvas = canvas;
       stage = replacement; canvas = fresh;
       root.dataset.tier = lite ? 'lite' : 'full';
-      draw();
+      showFrame(clock.filmAt(time, phone.matches));
       fresh.classList.remove('film-buffer');
       art.dataset.live = '';
-      old?.dispose();
-      oldCanvas?.remove();
+      old?.dispose(); oldCanvas?.remove();
     } finally {
       if (canvas !== fresh) {
         replacement?.dispose();
@@ -187,7 +217,6 @@ function mount(root: HTMLElement) {
   function sync() {
     controls();
     if (!canRun()) { stopClock(); return; }
-    // Keep a saved pause on the opening poster until an explicit seek or play.
     if (!stage && (ownPause || globalPause) && time === 0 && !held && art.dataset.poster === 'yes') return;
     if (!stage || (lite && root.dataset.tier !== 'lite')) {
       if (!pending) {
@@ -205,7 +234,6 @@ function mount(root: HTMLElement) {
     if (!wantsPlay()) stopClock();
     controls();
   }
-
   function toggle() {
     const play = gate || !wantsPlay();
     gate = false; held = false; ownPause = !play;
@@ -216,7 +244,6 @@ function mount(root: HTMLElement) {
     } catch { /* Keep the choice on this page. */ }
     sync();
   }
-
   async function seek(value: number, review: boolean) {
     if (!Number.isFinite(value)) return;
     time = wrap(value);
@@ -225,11 +252,7 @@ function mount(root: HTMLElement) {
     gate = false;
     sync();
     if (pending) await pending;
-    if (stage) {
-      // A still must bypass both renderers' frame pacing.
-      stage.resize();
-      draw();
-    }
+    draw(true);
     controls();
   }
 
@@ -239,7 +262,6 @@ function mount(root: HTMLElement) {
     event.preventDefault(); toggle();
   });
   range.addEventListener('input', () => { void seek(range.valueAsNumber, false); });
-  range.hidden = false;
   if (mode !== null) window.__film = { seek: seconds => seek(seconds, true) };
 
   function onIntent(event: Event) {
@@ -249,8 +271,7 @@ function mount(root: HTMLElement) {
   window.addEventListener('pointerup', onIntent, { passive: true });
   window.addEventListener('scroll', onIntent, { passive: true });
   document.addEventListener('site:still', () => {
-    globalPause = saved('cats-dogs-still') === '1';
-    sync();
+    globalPause = saved('cats-dogs-still') === '1'; sync();
   });
   document.addEventListener('visibilitychange', sync);
   window.addEventListener('pagehide', () => {
@@ -263,20 +284,20 @@ function mount(root: HTMLElement) {
     const owns = Boolean(journey?.hasAttribute('data-live') && !visible &&
       !journey.hasAttribute('data-offscreen') && !journey.hasAttribute('data-paused'));
     if (owns && !journeyOwns) release();
-    journeyOwns = owns;
-    sync();
+    journeyOwns = owns; sync();
   }
   if (journey) new MutationObserver(checkJourney).observe(journey, {
     attributes: true, attributeFilter: ['data-live', 'data-offscreen', 'data-paused'],
   });
   new IntersectionObserver(entries => {
-    ratio = entries[entries.length - 1]!.intersectionRatio;
+    const ratio = entries[entries.length - 1]!.intersectionRatio;
     visible = ratio >= .30;
     clearTimeout(releaseTimer);
     if (ratio === 0) releaseTimer = window.setTimeout(release, 10000);
     checkJourney();
   }, { threshold: [0, .30, 1] }).observe(root.querySelector('.film-screen')!);
-  const resize = () => { stage?.resize(); draw(); };
+
+  const resize = () => { stage?.resize(); draw(true); };
   new ResizeObserver(resize).observe(slot);
   phone.addEventListener('change', resize);
   function afterLoad() {

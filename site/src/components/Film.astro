@@ -1,6 +1,6 @@
 ---
 import { camCases, figureMeta, links, models, run, stages } from '../data/run';
-import { DURATION } from '../scene/film-timeline';
+import { cues, DURATION, ticks } from '../scene/film-timeline';
 import '../styles/film.css';
 
 const assets = import.meta.glob<string>('../assets/scene/film/film-*.webp', {
@@ -16,36 +16,61 @@ const blocks = stages.scratch.slice(0, -1).map(s => {
 ---
 <section id="film" class="film" aria-label="One photo through two models" tabindex="0" data-state="waiting">
   <div class="film-screen">
-    <div class="film-window">
-      <div class="film-art" data-poster={wide && tall ? 'yes' : 'no'}>
-        <div class="film-scene" aria-hidden="true"></div>
-        <div class="film-copy" aria-hidden="true">
-          <p class="film-title" data-film-title>Cat or dog?</p>
-          <div class="film-results" data-film-results hidden>
-            <p><strong data-film-scratch></strong><span>Trained from scratch</span></p>
-            <p><strong data-film-resnet></strong><span>ResNet18, trained on ImageNet first</span></p>
-          </div>
-          <p class="film-detail" data-film-detail hidden></p>
+    <div class="film-art" data-poster={wide && tall ? 'yes' : 'no'}>
+      <div class="film-picture-space" aria-hidden="true">
+        <div class="film-scene">
+          {(wide || tall) && <picture class="film-poster">
+            {tall && <source media="(max-width: 719px)" srcset={tall} width="960" height="800"/>}
+            <img src={wide ?? tall} alt="" width={wide ? 1320 : 960} height={wide ? 1000 : 800}
+              fetchpriority="high" decoding="async"/>
+          </picture>}
         </div>
-        {(wide || tall) && <picture class="film-poster" aria-hidden="true">
-          {tall && <source media="(max-width: 719px)" srcset={tall} width="1080" height="1350"/>}
-          <img src={wide ?? tall} alt="" width={wide ? 1920 : 1080} height={wide ? 1080 : 1350}
-            fetchpriority="high" decoding="async"/>
-        </picture>}
+      </div>
+      <div class="film-copy" aria-hidden="true">
+        {cues.map((text, i) => <div class="film-cue" data-cue={i}>
+          <p class="film-title">{text}</p>
+          {i === 3 && <p class="film-detail">
+            <span data-film-maps></span>Illustration with example filters
+          </p>}
+          {i === 4 && <p class="film-detail" data-film-pooling>One average per map</p>}
+          {i === 5 && <>
+            <div class="film-results">
+              {models.map((model, j) => <div class:list={['film-result', model.id]}>
+                <p class="film-count">
+                  <strong data-film-count={model.id}>{model.correct}</strong>
+                  <small>of {model.total}</small>
+                </p>
+                <p>{j === 0 ? 'Trained from scratch' : 'ResNet18, trained on ImageNet first'}</p>
+              </div>)}
+            </div>
+            <p class="film-detail">Correct answers · One split, one seed</p>
+          </>}
+          {i === 7 && <p class="film-detail">ResNet18 Grad-CAM</p>}
+          {i === 8 && <p class="film-detail">Scroll to follow one photo</p>}
+        </div>)}
       </div>
     </div>
     <div class="film-tools">
-      <button type="button" data-film-toggle hidden>Pause</button>
-      <div class="film-transport">
-        <span data-film-label aria-hidden="true">Pets</span>
-        <input data-film-range type="range" min="0" max={DURATION} step="any" value="0"
-          aria-label="Film time in seconds" hidden/>
+      <button class="btn film-toggle" type="button" data-film-toggle hidden>
+        <span class="film-toggle-icon" aria-hidden="true"></span>
+        <span data-film-action>Pause</span>
+      </button>
+      <div class="film-transport" hidden>
+        <div class="film-rail" aria-hidden="true">
+          <svg viewBox={`0 0 ${DURATION} 8`} preserveAspectRatio="none">
+            {ticks.map(t => <line x1={t} x2={t} y1="2" y2="8" vector-effect="non-scaling-stroke"/>)}
+          </svg>
+          <span class="film-position"></span>
+          <span class="film-running"><span data-film-label>pets</span></span>
+        </div>
+        <input data-film-range type="range" min="0" max={DURATION} step="0.01" value="0"
+          aria-label="Film time in seconds"/>
       </div>
-      <a href="#start">Skip to the story</a>
+      <a class="film-skip" href="#start">Skip to the story</a>
       <details class="film-reading">
         <summary>Read the film</summary>
         <div class="film-transcript" tabindex="0" role="region" aria-label="Film transcript">
-          <p><strong>Cat or dog?</strong> Points drift across the paper. They gather into a sitting cat and dog.</p>
+          <p><strong>Cat or dog?</strong> A sitting cat and dog are made of points. The camera moves closer.</p>
           <p><strong>You see a dog.</strong> The points form a real test photo.
             A model sees {(run.imgSize ** 2).toLocaleString('en-GB')} pixels.</p>
           <p><strong>It looks for patterns, block by block.</strong> The stacks show {blocks.join(', ')} maps.

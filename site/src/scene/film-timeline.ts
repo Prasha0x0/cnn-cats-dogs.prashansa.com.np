@@ -1,7 +1,7 @@
 import { models, run, stages } from '../data/run';
 
 export const DURATION = 26;
-export const POSTER_TIME = 3;
+export const POSTER_TIME = 0;
 export const stateNames = [
   'pets', 'photo', 'block1', 'block2', 'block3', 'block4',
   'pooled', 'scores', 'answers', 'relief',
@@ -19,76 +19,98 @@ export const cues = [
   'Cats and dogs',
 ] as const;
 
-const cueStarts = [0, 3.4, 5.05, 7, 11.6, 14.4, 19, 20.95, 23, DURATION];
-const mapCounts = stages.scratch.slice(0, 4).map(s => Number(s.shape.split(' ')[0]));
-const blockNames = ['block 1', 'block 2', 'block 3', 'block 4'];
-
-// Each row gives the departure time, arrival time and destination.
-// The old pair stays bound until the next departure.
+// The four blocks each travel for .55 s and rest for .60 s.
 const legs = [
-  [3.4, 4.55, 1],
-  [7, 7.82, 2], [8.14, 8.91, 3], [9.28, 10.07, 4], [10.43, 11.22, 5],
-  [11.6, 12.52, 6], [12.91, 13.82, 7], [14.4, 15.93, 8],
-  [19, 19.92, 1], [20.55, 21.78, 9], [23, 24.03, 0],
+  [3.05, 3.85, 1],
+  [6.82, 7.37, 2], [7.97, 8.52, 3], [9.12, 9.67, 4], [10.27, 10.82, 5],
+  [11.42, 12.14, 6], [12.85, 13.63, 7], [14.52, 15.52, 8],
+  [19.04, 20.00, 1], [20.68, 21.70, 9], [23.08, 24.12, 0],
 ] as const;
-
-// Views use radians. Zoom is relative to the space reserved for the scene.
-const yaw = [-.09, 0, -.22, -.32, -.39, -.24, .12, .035, -.04, -.26];
-const pitch = [.055, 0, .10, .13, .17, .13, .085, .04, .18, .25];
-const zoom = [1.1, 1.06, .99, 1.03, 1.045, 1.01, 1.02, .98, 1.01, 1.03];
+const midpoint = (leg: number) => (legs[leg]![0] + legs[leg]![1]) / 2;
+export const ticks = [0, ...legs.map(leg => leg[1])];
+const changes = [
+  [midpoint(0), 1], [5.12, 2], [midpoint(1), 3], [midpoint(5), 4],
+  [midpoint(7), 5], [midpoint(8), 6], [midpoint(9), 7], [midpoint(10), 8],
+  [DURATION - .17, 0],
+] as const;
+const labels = [
+  'pets', 'pixels', 'block 1', 'block 2', 'block 3', 'block 4',
+  'map averages', 'two scores', 'answers', 'Grad-CAM',
+];
+const maps = stages.scratch.slice(0, 4).map(stage => Number(stage.shape.split(' ')[0]));
 
 export function clamp01(v: number) {
-  return Math.min(1, Math.max(0, v));
+  return Math.max(0, Math.min(1, v));
 }
 export function ease(v: number) {
   const x = clamp01(v);
-  return x * x * x * (x * (6 * x - 15) + 10);
+  return x * x * x * (10 + x * (-15 + 6 * x));
 }
 export function mix(a: number, b: number, t: number) {
   return a + (b - a) * t;
 }
+const yaw = [-.085, 0, -.09, -.09, -.09, -.09, .10, .025, -.055, -.25];
+const pitch = [.048, 0, .075, .095, .11, .13, .09, .035, .12, .43];
+// Full world-space spans, including room for the near-facing points.
+const widths = [2.63, 2.30, 3.12, 3.12, 3.17, 3.19, 3.06, 3.42, 3.07, 2.58];
+const heights = [2.47, 2.55, 2.64, 2.65, 2.62, 2.60, 2.43, 1.90, 2.47, 2.51];
 
-const result = {
-  time: 0, from: 0, to: 0, next: 1, mix: 0, dust: 1,
-  camera: { yaw: 0, pitch: 0, zoom: 1, x: 0, y: 0 },
-  cue: 0, opacity: 0, maps: 0, scratch: 0, resnet: 0,
-  label: 'dust', progress: 0,
+const frame = {
+  time: 0, progress: 0, from: 0, to: 0, next: 1, mix: 0, dust: 0,
+  camera: { yaw: 0, pitch: 0, zoom: 1, x: .5, y: .5, width: 1, height: 1 },
+  cue: 0, otherCue: 0, opacity: 1, maps: 0, scratch: 0, resnet: 0, label: 'pets',
 };
-export type FilmFrame = typeof result;
+export type FilmFrame = typeof frame;
 
 export function filmAt(seconds: number, tall: boolean): FilmFrame {
   const t = Number.isFinite(seconds) ? ((seconds % DURATION) + DURATION) % DURATION : 0;
-  const f = result;
+  const f = frame;
   let leg = -1;
   while (leg + 1 < legs.length && t >= legs[leg + 1]![0]) leg++;
   const row = legs[leg];
-  f.from = leg <= 0 ? 0 : legs[leg - 1]![2];
+  f.from = leg < 1 ? 0 : legs[leg - 1]![2];
   f.to = row?.[2] ?? 0;
   f.next = legs[leg + 1]?.[2] ?? 0;
   f.mix = row ? clamp01((t - row[0]) / (row[1] - row[0])) : 0;
-  f.dust = t < 3.4 ? 1 - ease((t - .12) / 2.13) : ease((t - 24.93) / 1.07);
   const k = ease(f.mix);
-  const drift = Math.sin(t * 2 * Math.PI / DURATION);
-  const network = t < 11.6 ? ease((t - 7) / 1.2) : 1 - ease((t - 11.6) / 1.2);
-  f.camera.yaw = mix(yaw[f.from]!, yaw[f.to]!, k) + .025 * drift + .09 * network * drift;
-  f.camera.pitch = mix(pitch[f.from]!, pitch[f.to]!, k);
-  f.camera.zoom = mix(zoom[f.from]!, zoom[f.to]!, k) - .035 * (4 * k * (1 - k));
-  f.camera.x = .5 + (tall ? .008 : .018) * drift;
-  f.camera.y = tall ? .50 : .49;
-  let cue = 0;
-  while (cue < cues.length - 1 && t >= cueStarts[cue + 1]!) cue++;
-  f.cue = cue;
-  f.opacity = ease((t - cueStarts[cue]!) / .29) *
-    ease((cueStarts[cue + 1]! - t) / (cue === 8 ? .75 : .22));
-  const block = Math.max(0, Math.min(3, leg - 1));
-  f.maps = mapCounts[block]!;
-  const count = ease((t - 14.55) / 2.55);
-  f.scratch = Math.round(models[0].correct * count);
-  f.resnet = Math.round(models[1].correct * count);
-  f.label = cue === 0 || cue === 8 ? (f.dust > .7 ? 'dust' : 'pets')
-    : cue < 3 ? 'pixels' : cue === 3 ? blockNames[block]!
-    : cue === 4 ? (t < 12.91 ? 'map averages' : 'two scores')
-    : cue === 5 ? 'answers' : cue === 6 ? 'test photo' : 'Grad-CAM';
+  f.dust = .085 * 4 * k * (1 - k);
+
+  const petPush = ease(t / 3.05) * (1 - ease((t - 3.05) / .80));
+  const glide = ease((t - 6.82) / 4.60) * (1 - ease((t - 11.42) / .72));
+  const rise = ease((t - 14.52) / 3.05) * (1 - ease((t - 19.04) / .96));
+  f.camera.yaw = mix(yaw[f.from]!, yaw[f.to]!, k) - .24435 * glide + .036 * petPush;
+  f.camera.pitch = mix(pitch[f.from]!, pitch[f.to]!, k) + .135 * rise;
+  f.camera.zoom = 1 + .045 * petPush - .018 * 4 * k * (1 - k);
+  f.camera.x = .5 + .010 * glide;
+  f.camera.y = .49 - .013 * rise;
+  f.camera.width = mix(widths[f.from]!, widths[f.to]!, k);
+  f.camera.height = mix(heights[f.from]!, heights[f.to]!, k) * (tall ? .93 : 1);
+
+  // The new line becomes dominant at the middle of the flight.
+  // The first half of the change takes the old line away, the second half brings the new one.
+  let old = 0;
+  f.cue = 0; f.otherCue = 0; f.opacity = 1;
+  for (let i = 0; i < changes.length; i++) {
+    const change = changes[i]!;
+    const start = change[0] - .16, end = change[0] + .16;
+    if (t < start) break;
+    f.cue = change[1];
+    if (t < end) {
+      f.otherCue = old;
+      f.opacity = ease((t - start) / .32);
+      break;
+    }
+    old = change[1];
+    f.otherCue = old;
+    f.opacity = 1;
+  }
+  const arrived = f.mix >= 1 ? f.to : f.from;
+  const seen = f.mix >= .5 ? f.to : f.from;
+  f.maps = arrived >= 2 && arrived <= 5 ? maps[arrived - 2]! : 0;
+  f.label = labels[seen >= 2 && seen <= 5 && f.maps ? arrived : seen]!;
+  const count = ease((t - midpoint(7)) / 1.92);
+  f.scratch = Math.round(count * models[0].correct);
+  f.resnet = Math.round(count * models[1].correct);
   f.time = t;
   f.progress = t / DURATION;
   return f;
