@@ -43,7 +43,15 @@ jobs:
           cache: npm
           cache-dependency-path: site/package-lock.json
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - name: Install Chromium
+        # A package mirror can hang. Stop after three minutes and try again.
+        run: |
+          for attempt in 1 2 3; do
+            timeout --kill-after=10 180 npx playwright install --with-deps chromium && exit 0
+            echo "Attempt $attempt did not finish."
+            sleep 10
+          done
+          exit 1
       - run: npm run verify
       - uses: lycheeverse/lychee-action@v2
         with:
@@ -103,7 +111,15 @@ jobs:
           name: verified-site
           path: site/dist
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - name: Install Chromium
+        # A package mirror can hang. Stop after three minutes and try again.
+        run: |
+          for attempt in 1 2 3; do
+            timeout --kill-after=10 180 npx playwright install --with-deps chromium && exit 0
+            echo "Attempt $attempt did not finish."
+            sleep 10
+          done
+          exit 1
       - name: Check the built page
         env:
           PAGE: ${{ matrix.page }}
