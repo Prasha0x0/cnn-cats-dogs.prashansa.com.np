@@ -60,7 +60,6 @@ function mount(host: HTMLElement): void {
   const shoot = query.has('shoot');
   const allowSoftware = shoot || query.get('gl') === 'software';
   const hints = navigator as BrowserHints;
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const end = new AbortController();
   const graphics = new AbortController();
   const { signal } = end;
@@ -341,7 +340,7 @@ function mount(host: HTMLElement): void {
   }
 
   function motion(): void {
-    still = root.hasAttribute('data-still') || reduce.matches;
+    still = root.hasAttribute('data-still');
     stop();
     replayTime = -1;
     manual = null;
@@ -411,7 +410,6 @@ function mount(host: HTMLElement): void {
   }, { passive: true, signal });
   document.addEventListener('visibilitychange', track, { signal });
   document.addEventListener('site:still', motion, { signal });
-  reduce.addEventListener('change', motion, { signal });
   canvas.addEventListener('webglcontextlost', fallback, { signal });
 
   const resize = () => {

@@ -6,7 +6,10 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const darkScheme = matchMedia('(prefers-color-scheme: dark)');
 const themeKey = 'cats-dogs-theme';
 const motionKey = 'cats-dogs-still';
-let paused = root.hasAttribute('data-paused');
+const playButtons = document.querySelectorAll<HTMLButtonElement>('[data-play-motion]');
+// '1' pauses, '0' plays, null follows the system setting.
+let motion: string | null = null;
+try { motion = localStorage.getItem(motionKey); } catch { /* Follow the system. */ }
 
 function store(key: string, value: string | null) {
   try {
@@ -34,15 +37,14 @@ function showTheme() {
 }
 
 function showMotion() {
-  const still = paused || reduced.matches;
+  const still = motion === '1' || (motion !== '0' && reduced.matches);
   root.toggleAttribute('data-still', still);
-  root.toggleAttribute('data-paused', paused);
+  root.toggleAttribute('data-motion', motion === '0');
+  for (const button of playButtons) button.hidden = !still;
   if (motionButton) {
     motionButton.hidden = false;
-    motionButton.disabled = reduced.matches;
     motionButton.setAttribute('aria-pressed', String(still));
-    motionButton.title = reduced.matches ? 'Motion paused by system preference' : still ? 'Resume motion' : 'Pause motion';
-    motionButton.setAttribute('aria-label', reduced.matches ? motionButton.title : 'Pause motion');
+    motionButton.title = still ? 'Turn motion on' : 'Pause motion';
   }
   document.dispatchEvent(new CustomEvent('site:still', {detail: {still}}));
 }
@@ -55,11 +57,16 @@ themeButton?.addEventListener('click', () => {
   showTheme();
 });
 
-motionButton?.addEventListener('click', () => {
-  paused = !paused;
-  store(motionKey, paused ? '1' : null);
+function setMotion(play: boolean) {
+  motion = play ? (reduced.matches ? '0' : null) : '1';
+  store(motionKey, motion);
   showMotion();
-});
+}
+motionButton?.addEventListener('click', () => setMotion(root.hasAttribute('data-still')));
+playButtons.forEach(button => button.addEventListener('click', () => {
+  setMotion(true);
+  motionButton?.focus({ preventScroll: true });
+}));
 
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape' && menu?.open) {

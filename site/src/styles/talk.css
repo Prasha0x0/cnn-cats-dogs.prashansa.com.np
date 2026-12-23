@@ -202,7 +202,7 @@
   @keyframes deck-arrive { from { opacity: .5; transform: translateX(.55cqw); } to { opacity: 1; transform: none; } }
 }
 html[data-still] .talk .talk-canvas { animation: none !important; }
-@media (prefers-reduced-motion: reduce) { .talk .talk-canvas { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { html:not([data-motion]) .talk .talk-canvas { animation: none !important; } }
 
 @media screen and (max-width: 760px) and (orientation: portrait) {
   .talk-ready .talk-stack { display: block; container-type: normal; overflow-y: auto; overscroll-behavior: contain; padding: 0; }
@@ -259,7 +259,7 @@ html[data-still] .talk .talk-canvas { animation: none !important; }
 /* Until the script has built the deck, keep the stacked slides out of sight, so that nothing jumps.
    If the script does not load, the animation shows them after three seconds. */
 @media screen {
-  html.js .talk:not(.talk-ready) { position: fixed; inset: var(--header,60px) 0 0; overflow: auto; visibility: hidden; animation: talk-show 0s 3s forwards; }
+  html.js .talk:not(.talk-ready) { position: fixed; inset: var(--header,60px) 0 0; overflow: auto; visibility: hidden; animation: talk-show 0s 3s forwards !important; }
   html.js body:has(.talk:not(.talk-ready)) .site-footer { display: none; }
   @keyframes talk-show { to { visibility: visible; } }
 }

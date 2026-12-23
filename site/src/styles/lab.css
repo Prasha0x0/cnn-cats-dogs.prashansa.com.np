@@ -112,7 +112,7 @@
 .answer-field i { position: absolute; inset: 0 auto auto 0; width: 11px; height: 11px; background: #9ed8b2; transition: transform 600ms cubic-bezier(.22,.65,.25,1); }
 .answer-field .wrong { clip-path: polygon(50% 0,100% 50%,50% 100%,0 50%); background: #ffb3a5; }
 html[data-still] .answer-field i { transition: none; }
-@media (prefers-reduced-motion: reduce) { .answer-field i { transition: none; } }
+@media (prefers-reduced-motion: reduce) { html:not([data-motion]) .answer-field i { transition: none; } }
 .lab-dot-key { display: flex; gap: 1rem; margin-block: .6rem; }
 .lab-dot-key span:first-child { color: #9ed8b2; }
 .lab-dot-key span:last-child { color: #ffb3a5; }

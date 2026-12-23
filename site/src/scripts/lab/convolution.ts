@@ -28,8 +28,7 @@ export async function convolution(root: HTMLElement) {
   const sample = find<HTMLSelectElement>(root,'[data-sample]');
   const file = find<HTMLInputElement>(root,'input[type=file]');
   const drop = find(root,'.drop-screen');
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  const still = () => reduced.matches || document.documentElement.hasAttribute('data-still');
+  const still = () => document.documentElement.hasAttribute('data-still');
   const dog = sample.options[0].value;
   const centre = Math.floor(side/2)*(side+1);
   let position = centre;
@@ -245,7 +244,6 @@ export async function convolution(root: HTMLElement) {
     else if (timer!==undefined) stop();
     else sweep();
   });
-  reduced.addEventListener('change',stop);
   document.addEventListener('site:still',stop);
   document.addEventListener('visibilitychange',() => { if (document.hidden) stop(); });
   window.addEventListener('pagehide',stop);

@@ -83,6 +83,18 @@ async function fallback(page) {
   assert.ok(await pictures.count(), 'Missing journey poster');
 }
 
+// Reduced motion is the default for this visitor, and their own choice comes first.
+async function chooseMotion(page) {
+  const moving = value => page.waitForFunction(on => document.documentElement.hasAttribute('data-still') !== on, value);
+  await page.evaluate(() => scrollTo(0, 0));
+  await page.getByRole('button', { name: 'Turn motion on' }).click();
+  await moving(true);
+  await page.reload();
+  await moving(true);
+  await page.getByRole('button', { name: 'Pause motion' }).click();
+  await moving(false);
+}
+
 async function checkTalk(page) {
   const slides = page.locator('section.talk-slide');
   const ids = await slides.evaluateAll(nodes => nodes.map(node => node.id));
@@ -194,6 +206,7 @@ async function browserCheck(browser, origin, job) {
       await fallback(page);
     } else if (mode === 'still') {
       await still(page);
+      if (route === '/') await chooseMotion(page);
     } else if (route === '/talk/') {
       await checkTalk(page);
     } else if (route === '/lab/') {
