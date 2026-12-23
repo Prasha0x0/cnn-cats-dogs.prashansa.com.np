@@ -1,0 +1,84 @@
+/* Layouts for the evidence that uses a full row of the slide. */
+.comparison-bars, .training-code, .matched-runs {
+  flex: 1; display: grid; align-content: center; min-height: 0; gap: 2.4cqw;
+}
+.comparison-row { padding: 1.7cqw 2cqw; background: var(--panel); }
+.comparison-label { display: flex; gap: 1.5cqw; align-items: baseline; justify-content: space-between; }
+.comparison-label b { font: 700 3.75cqw/1 Arimo,Arial,sans-serif; color: var(--resnet-text); }
+.comparison-row.scratch b { color: var(--scratch-text); }
+.comparison-row svg { width: 100%; height: 1.9cqw; display: block; margin-top: 1cqw; }
+.dog-bars { gap: 1.2cqw; }
+.error-field figcaption { font-size: 1.44cqw; }
+.talk-canvas .error-field .value { color: #84392e; }
+.talk-canvas .error-field circle { fill: #859199; }
+.talk-canvas .error-field.resnet circle { fill: #b29b72; }
+.talk-frame:has(.network-path) h2 { font-size: 3.125cqw; }
+.network-path { display: flex; justify-content: space-between; align-items: baseline; gap: 1cqw; font-size: 1.85cqw; }
+.network-path strong:last-child { color: #805006; }
+.network-path ~ .block-evidence .block-sequence svg { height: 11.3cqw; }
+.network-path ~ .block-evidence .filter-demo svg { width: 9cqw; }
+.network-path ~ .slide-band { padding-block: .85cqw; font-size: 1.52cqw; }
+.training-code { padding: 2cqw 2.5cqw; border-radius: .7cqw; justify-items: start; }
+.code-lines { display: grid; width: 100%; gap: .6cqw; }
+.code-lines > div { display: grid; grid-template-columns: 1.65fr 1fr; gap: 1.5cqw; align-items: baseline; }
+.code-lines code { font: 400 2.12cqw/1.35 "Courier Prime",monospace; white-space: pre; }
+.code-lines strong { color: #ffce80; font-size: 1.73cqw; border-left: .15cqw solid #ac9568; padding-left: 1.4cqw; }
+.accuracy-plot { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(0,1fr) auto; gap: 1cqw; }
+.accuracy-plot svg { width: 100%; height: 100%; }
+.accuracy-plot figcaption, .crop-comparison figcaption { font-size: 1.5cqw; }
+.crop-comparison { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); flex: 1; min-height: 0; gap: 2cqw; }
+.crop-comparison figure { display: grid; grid-template-rows: minmax(0,1fr) auto; justify-items: center; min-height: 0; gap: .65cqw; text-align: center; }
+.crop-comparison svg { display: block; width: 100%; height: 100%; overflow: hidden; }
+.cam-path { display: grid; grid-template-columns: 1fr 1.55fr 1fr; gap: 2.2cqw; flex: 1; align-items: center; }
+.cam-path .plate-image, .cam-path img { width: 100%; }
+.cam-operation { background: var(--panel); padding: 1.5cqw; border-inline: .22cqw solid #a9b6bc; position: relative; }
+.cam-operation::before, .cam-operation::after { content: "→"; position: absolute; top: 44%; color: #59646b; }
+.cam-operation::before { right: calc(100% + .15cqw); }
+.cam-operation::after { left: calc(100% + .15cqw); }
+.cam-operation p { margin-top: .55cqw; font-size: 1.64cqw; }
+.cam-operation p + h3 { margin-top: 1.3cqw; }
+.matched-runs { gap: 1.6cqw; }
+.matched-row { display: grid; grid-template-columns: 1fr 2fr; align-items: baseline; gap: 2cqw; background: #2b3844; border-left: .35cqw solid #ffce80; padding: 1.7cqw 2cqw; }
+.matched-row strong { font: 700 2.6cqw/1.1 Arimo,Arial,sans-serif; }
+.matched-row span { color: #ffce80; font-size: 2.15cqw; }
+.note-matrices { display: grid; gap: 1rem; margin-block: 1rem; }
+.note-loss .deck-plate { display: block; }
+.note-loss .deck-plate img { max-width: 100%; width: min(100%,36rem); max-height: none; }
+.note-loss .deck-plate figcaption { font-size: 1rem; }
+.talk-toolbar .phone-more { display: none; }
+.more-actions { display: grid; gap: .35rem; }
+.more-actions :is(button,a) { display: flex; align-items: center; justify-content: flex-start; min-height: 44px; padding: .5rem .75rem; }
+
+@media screen and (max-width: 760px) and (orientation: portrait) {
+  .talk-slide .comparison-bars, .talk-slide .matched-runs { gap: 1rem; }
+  .talk-slide .comparison-row, .talk-slide .cam-operation, .talk-slide .matched-row, .talk-slide .training-code { padding: 1rem; }
+  .talk-slide .comparison-label { display: grid; gap: .35rem; }
+  .talk-slide .comparison-label b { font-size: 2rem; }
+  .talk-slide .comparison-row svg { height: .85rem; margin-top: .75rem; }
+  .talk-slide .network-path { align-items: start; flex-direction: column; gap: .45rem; font-size: 1rem; }
+  .talk-slide .network-path span { display: none; }
+  .talk-slide .network-path ~ .block-evidence .block-sequence svg { height: 6.5rem; }
+  .talk-slide .network-path ~ .block-evidence .filter-demo svg { width: 9rem; }
+  .talk-slide .network-path ~ .slide-band, .talk-slide .cam-operation p { font-size: 1rem; }
+  .talk-slide .code-lines { gap: .7rem; }
+  .talk-slide .code-lines > div { display: flex; flex-direction: column; gap: .15rem; }
+  .talk-slide .code-lines code { font-size: clamp(.87rem,3.4vw,1.2rem); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .talk-slide .code-lines strong, .talk-slide .training-code a { font-size: 1rem; }
+  .talk-slide .accuracy-plot, .talk-slide .crop-comparison, .talk-slide .crop-comparison figure, .talk-slide .cam-path { display: grid; grid-template-columns: 1fr; grid-template-rows: auto; gap: .85rem; }
+  .talk-slide .accuracy-plot svg { height: auto; }
+  .talk-slide .crop-comparison svg { width: min(100%,21rem); height: auto; aspect-ratio: 1; }
+  .talk-slide :is(.error-field,.accuracy-plot,.crop-comparison) figcaption { font-size: 1rem; }
+  .talk-slide .cam-path .plate-image { width: min(100%,18rem); }
+  .talk-slide .cam-operation::before, .talk-slide .cam-operation::after { display: none; }
+  .talk-slide .matched-row { grid-template-columns: 1fr; gap: .35rem; }
+  .talk-slide .matched-row :is(strong,span) { font-size: 1.35rem; }
+}
+@media screen and (max-width: 600px) {
+  .talk-ready .talk-toolbar { display: flex; justify-content: center; width: 100%; height: 44px; min-height: 44px; padding: 0; }
+  .talk-ready .talk-toolbar nav, .talk-ready .talk-toolbar .wide-control { display: none; }
+  .talk-ready .talk-buttons { display: grid; grid-template-columns: auto auto auto auto; align-items: center; gap: .55rem; height: 44px; }
+  .talk-ready .talk-buttons > * { grid-row: auto; grid-column: auto; }
+  .talk-ready .talk-buttons button { height: 44px; padding: 0 .45rem; }
+  .talk-ready .talk-buttons [data-position] { font-size: .9rem; }
+  .talk-ready .talk-toolbar .phone-more { display: inline-grid; }
+}

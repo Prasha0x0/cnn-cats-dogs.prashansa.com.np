@@ -27,7 +27,7 @@ export interface Frame {
   center: Vector3;
   size: Vector3;
   point: number;
-  labels: { text: string; at: Vector3 }[];
+  labels: { id: string; text: string; at: Vector3 }[];
   positions: Float32Array;
   ink: Uint8Array;
   lattice: Lattice | null;
@@ -40,8 +40,6 @@ function vector(values: number[]): Vector3 {
   return new Vector3(values[0], values[1], values[2]);
 }
 
-// Each square follows the local row and column in 3D. Along a steep part of
-// the relief, the distance on screen includes the change in depth.
 function lattice(id: string, positions: Float32Array, n: number): Lattice | null {
   if (id !== 'photo' && id !== 'relief') return null;
   const side = Math.sqrt(n);
@@ -87,7 +85,7 @@ export async function loadFrames(signal: AbortSignal): Promise<Frame[]> {
     return {
       id: entry.id, center: vector(entry.center), size, point, positions,
       labels: entry.labels.map(label => ({
-        text: label.text.replace(/(\d)\s*[xX]\s*(?=\d)/g, '$1 × '),
+        id: label.id, text: label.text.replace(/(\d)\s*[xX]\s*(?=\d)/g, '$1 × '),
         at: vector(label.at),
       })),
       ink: new Uint8Array(bytes, start + n * 6, n * 4),
@@ -97,7 +95,7 @@ export async function loadFrames(signal: AbortSignal): Promise<Frame[]> {
 }
 
 const vertexShader = `
-attribute vec3 destination, cellAcross, cellDown;
+attribute vec3 destination, acrossA, downA, acrossB, downB;
 attribute vec4 inkA, inkB;
 attribute float seed;
 uniform float blend, clockTime, focal, diameterA, diameterB;
@@ -108,19 +106,20 @@ varying vec3 pigment;
 varying float coverage, squareMix, depthBulge, petMix;
 
 vec2 projectedStep(vec4 clip, vec3 stepWorld) {
-  vec4 other = clip + projectionMatrix * modelViewMatrix * vec4(stepWorld, 0.0);
-  return 0.5 * bufferSize * (other.xy / max(0.01,other.w) - clip.xy / max(0.01,clip.w));
+  vec4 other = clip + projectionMatrix * modelViewMatrix * vec4(stepWorld,0.0);
+  return 0.5*bufferSize*(other.xy/max(0.01,other.w)-clip.xy/max(0.01,clip.w));
 }
 
 void main() {
-  float phase = 6.2831853 * seed;
-  float t = smoothstep(0.0,1.0,clamp((blend-0.15*seed)/0.85,0.0,1.0));
+  bool surface = imageEnds.x > 0.5 && imageEnds.y > 0.5;
+  float phase = 6.2831853*seed;
+  float t = surface ? smoothstep(0.0,1.0,blend)
+    : smoothstep(0.0,1.0,clamp((blend-0.15*seed)/0.85,0.0,1.0));
   vec3 delta = destination-position;
-  float arc = 4.0*t*(1.0-t)*min(length(delta)*0.14,0.14);
+  float arc = surface ? 0.0 : 4.0*t*(1.0-t)*min(length(delta)*0.14,0.14);
   vec3 p = mix(position,destination,t);
   squareMix = mix(imageEnds.x,imageEnds.y,t);
   petMix = mix(petEnds.x,petEnds.y,t);
-
   vec3 relative = (p-petCenter)/max(petExtent,vec3(0.001));
   float breath = petMix*sin(clockTime*0.73)*smoothstep(-0.42,0.15,relative.y);
   p.y += 0.0030*breath;
@@ -129,21 +128,18 @@ void main() {
   vec3 bow = arc*vec3(cos(phase+t*2.1),0.5+0.45*sin(phase),sin(phase+t*2.1));
   vec4 mv = modelViewMatrix*vec4(p+bow,1.0);
   vec4 clip = projectionMatrix*mv;
-
   float normalSize = mix(inkA.a*diameterA,inkB.a*diameterB,t)*(255.0/128.0);
   float z = max(0.02,-mv.z);
   float pixels = normalSize*focal/z;
   if (squareMix > 0.0) {
-    vec2 dx = abs(projectedStep(clip,cellAcross));
-    vec2 dy = abs(projectedStep(clip,cellDown));
+    vec2 dx = abs(projectedStep(clip,mix(acrossA,acrossB,t)));
+    vec2 dy = abs(projectedStep(clip,mix(downA,downB,t)));
     vec2 footprint = dx+dy;
-    float pitch = max(footprint.x,footprint.y);
-    // Round outward in drawing-buffer pixels, including fractional DPR.
-    pixels = mix(pixels,ceil(1.06*pitch),squareMix);
+    pixels = mix(pixels,ceil(1.06*max(footprint.x,footprint.y)),squareMix);
   }
   gl_PointSize = clamp(pixels,1.0,96.0);
   gl_Position = clip;
-  if (blend > 0.0 && blend < 1.0) {
+  if (!surface && blend > 0.0 && blend < 1.0) {
     vec2 margin = gl_PointSize/bufferSize;
     vec2 lo = safeFrame.xy+margin;
     vec2 hi = max(lo,safeFrame.zw-margin);
@@ -153,7 +149,6 @@ void main() {
     vec2 limit = room/max(abs(travel),vec2(0.00001));
     gl_Position.xy = (start+travel*clamp(min(limit.x,limit.y),0.0,1.0))*clip.w;
   }
-
   coverage = clamp(pixels,0.0,1.0)*min(1.0,mix(inkA.a,inkB.a,t)*255.0);
   pigment = mix(inkA.rgb,inkB.rgb,t);
   float face = petMix*(1.0-smoothstep(-0.22,-0.04,relative.x))*smoothstep(0.0,0.19,relative.y);
@@ -167,8 +162,7 @@ varying float coverage, squareMix, depthBulge, petMix;
 void main() {
   vec2 q = gl_PointCoord*2.0-1.0;
   float r2 = dot(q,q);
-  float roundAlpha = 1.0-smoothstep(0.70,1.0,r2);
-  float alpha = coverage*mix(roundAlpha,1.0,squareMix);
+  float alpha = coverage*mix(1.0-smoothstep(0.70,1.0,r2),1.0,squareMix);
   if (alpha < 0.025) discard;
   gl_FragDepth = max(0.0,gl_FragCoord.z-depthBulge*sqrt(max(0.0,1.0-r2)));
   float light = 1.025-0.052*r2-0.031*(q.x+q.y);
@@ -190,14 +184,21 @@ export class Cloud {
   });
   readonly object = new Points(this.geometry, this.material);
   private pair = -1;
-  private readonly imageOrders = new Map<string, BufferAttribute>();
+  private readonly identity: Uint16Array;
+  private readonly drawIndex: BufferAttribute;
+  private readonly imageOrders = new Map<string, Uint16Array>();
+  private activeOrder: Uint16Array;
 
   constructor(private readonly frames: Frame[]) {
     const pets = frames[0]!;
     const n = pets.positions.length / 3;
+    this.identity = Uint16Array.from({ length: n }, (_, i) => i);
+    this.activeOrder = this.identity;
+    this.drawIndex = new BufferAttribute(this.identity.slice(), 1);
+    this.geometry.setIndex(this.drawIndex);
     this.uniforms.petCenter.value.copy(pets.center);
     this.uniforms.petExtent.value.copy(pets.size);
-    for (const name of ['position', 'destination', 'cellAcross', 'cellDown']) {
+    for (const name of ['position', 'destination', 'acrossA', 'downA', 'acrossB', 'downB']) {
       this.geometry.setAttribute(name, new BufferAttribute(new Float32Array(n * 3), 3));
     }
     for (const name of ['inkA', 'inkB']) {
@@ -208,19 +209,16 @@ export class Cloud {
     this.object.frustumCulled = false;
   }
 
-  // The relief has a fixed viewing direction with a small drift. Painter order
-  // at its resting camera removes depth ties without drawing the far surface last.
   orderImage(frame: Frame, direction: Vector3): void {
     if (!frame.lattice || this.imageOrders.has(frame.id)) return;
-    const n = frame.positions.length / 3;
-    const order = Uint16Array.from({ length: n }, (_, i) => i);
-    const depth = new Float32Array(n);
-    for (let i = 0; i < n; i++) {
+    const order = this.identity.slice();
+    const depth = new Float32Array(order.length);
+    for (let i = 0; i < order.length; i++) {
       depth[i] = frame.positions[i * 3]! * direction.x +
         frame.positions[i * 3 + 1]! * direction.y + frame.positions[i * 3 + 2]! * direction.z;
     }
     order.sort((a, b) => depth[a]! - depth[b]! || a - b);
-    this.imageOrders.set(frame.id, new BufferAttribute(order, 1));
+    this.imageOrders.set(frame.id, order);
   }
 
   frame(width: number, height: number, left: number, bottom: number, right: number, top: number): void {
@@ -241,10 +239,13 @@ export class Cloud {
       upload('destination', b.positions);
       upload('inkA', a.ink);
       upload('inkB', b.ink);
-      const cell = a.lattice ?? b.lattice;
-      if (cell) {
-        upload('cellAcross', cell.across);
-        upload('cellDown', cell.down);
+      const first = a.lattice ?? b.lattice;
+      const second = b.lattice ?? first;
+      if (first && second) {
+        upload('acrossA', first.across);
+        upload('downA', first.down);
+        upload('acrossB', second.across);
+        upload('downB', second.down);
       }
       this.uniforms.imageEnds.value.set(Number(!!a.lattice), Number(!!b.lattice));
       this.uniforms.petEnds.value.set(Number(a.id === 'pets'), Number(b.id === 'pets'));
@@ -252,22 +253,23 @@ export class Cloud {
       this.uniforms.diameterB.value = b.point * (b.id === 'pets' ? 1.18 : 1);
       this.pair = index;
     }
-    const resting = blend === 0 && a.lattice ? a : blend === 1 && b.lattice ? b : null;
-    this.material.depthWrite = !resting;
-    const order = resting ? this.imageOrders.get(resting.id) ?? null : null;
-    if (this.geometry.index !== order) this.geometry.setIndex(order);
+
+    let image: Frame | null = null;
+    if (a.lattice && blend === 0) image = a;
+    else if (b.lattice && (a.lattice || blend === 1)) image = b;
+    this.material.depthWrite = !image;
+    const order = image ? this.imageOrders.get(image.id) ?? this.identity : this.identity;
+    if (order !== this.activeOrder) {
+      this.drawIndex.set(order);
+      this.drawIndex.needsUpdate = true;
+      this.activeOrder = order;
+    }
     this.uniforms.blend.value = blend;
     this.uniforms.clockTime.value = time;
     this.uniforms.focal.value = focal;
   }
 
   dispose(): void {
-    // Dispose each uploaded index through its geometry.
-    for (const order of this.imageOrders.values()) {
-      this.geometry.setIndex(order);
-      this.geometry.dispose();
-    }
-    this.geometry.setIndex(null);
     this.geometry.dispose();
     this.material.dispose();
   }

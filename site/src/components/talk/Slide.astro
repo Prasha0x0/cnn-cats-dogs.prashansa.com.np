@@ -1,6 +1,7 @@
 ---
 import { slides, type TalkSlide } from "../../data/slides";
 import { links } from "../../data/run";
+
 interface Props { slide: TalkSlide; kind?: "cover" | "close"; photo?: 1 | 4 | 5 }
 const { slide, kind, photo } = Astro.props;
 const index = slides.findIndex(item => item.id === slide.id);
@@ -16,7 +17,8 @@ const headingId = `title-${slide.id}`;
       </header>
       <div class="slide-evidence"><slot /></div>
       <footer class="slide-foot">
-        <div><a href={slide.paper}>Paper · {slide.section}</a>
+        <div>
+          {kind === "close" ? <span>Cats and dogs · Prashansa Tuladhar</span> : <a href={slide.paper}>Paper · {slide.section}</a>}
           {photo && <span> · Fig. {photo} · <a href={links.dataset}>Photos from Microsoft Cats and Dogs, via Kaggle</a></span>}
         </div>
         <b aria-label={`Slide ${number}`}>{number}</b>
@@ -27,6 +29,7 @@ const headingId = `title-${slide.id}`;
     <details><summary>Speaker notes for slide {number}</summary>
       <div data-note>
         {slide.notes.map(note => <p>{note}</p>)}
+        <slot name="notes" />
         {photo && <p>Fig. {photo}. <a href={links.dataset}>Photos from Microsoft Cats and Dogs, via Kaggle</a>.</p>}
         <p><a href={slide.story}>{slide.storyLabel}</a></p>
       </div>

@@ -19,9 +19,9 @@ declare global {
 
 const clamp = (value: number, low = 0, high = 1) => Math.max(low, Math.min(high, value));
 const ramp = (value: number, start: number, end: number) => clamp((value - start) / (end - start));
+const returnPhoto = 9;
+const relief = 10;
 
-// Internal block boundaries sit at the middle of a flight. A full interior
-// block has 0.20 of a step to arrive, 0.60 at rest and 0.20 to leave.
 function blockTarget(local: number, count: number): number {
   const u = local * count;
   const boundary = Math.round(u);
@@ -38,9 +38,11 @@ function mount(host: HTMLElement): void {
   const controls = host.querySelector<HTMLElement>('.j-controls')!;
   const range = controls.querySelector('input')!;
   const replay = controls.querySelector('button')!;
+  const follow = host.querySelector<HTMLAnchorElement>('.j-actions a')!;
   const blocks = [...host.querySelectorAll<HTMLElement>('[data-block]')];
   const headings = [...host.querySelectorAll<HTMLElement>('[data-step-heading]')];
   const terms = [...host.querySelectorAll<HTMLElement>('[data-term]')];
+  const intro = host.querySelector<HTMLElement>('[data-filter-intro]')!;
   const progress = host.querySelector<HTMLElement>('.j-progress')!;
   const buttons = [...progress.querySelectorAll('button')];
   const links = [...host.querySelectorAll<HTMLAnchorElement>('[data-stop]')];
@@ -52,7 +54,7 @@ function mount(host: HTMLElement): void {
     plates.hidden = true;
     return { el, pin: el.querySelector<HTMLElement>('.j-pin')!,
       copy: el.querySelector<HTMLElement>('.j-copy')!, plates, posters,
-      top: 0, length: 1, pinHeight: 1, copyTop: 0 };
+      top: 0, length: 1, pinHeight: 1, copyTop: 0, poster: -1 };
   });
   const query = new URLSearchParams(location.search);
   const shoot = query.has('shoot');
@@ -60,7 +62,9 @@ function mount(host: HTMLElement): void {
   const hints = navigator as BrowserHints;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const end = new AbortController();
+  const graphics = new AbortController();
   const { signal } = end;
+  let context: WebGL2RenderingContext | null = null;
   let world: World | undefined;
   let active = 0;
   let viewport = innerHeight;
@@ -83,13 +87,30 @@ function mount(host: HTMLElement): void {
   let blockIndex = -1;
   let flatBlock: number | null = null;
   let activeMark = -1;
-  let bootGeneration = 0;
   let extended = false;
 
   function stop(): void {
     cancelAnimationFrame(scheduled);
     scheduled = 0;
     last = 0;
+  }
+
+  function setControlsHidden(hidden: boolean): void {
+    if (hidden && controls.contains(document.activeElement)) follow.focus({ preventScroll: true });
+    controls.hidden = hidden;
+  }
+
+  function releaseGraphics(): void {
+    stop();
+    graphics.abort();
+    try {
+      world?.dispose();
+    } finally {
+      world = undefined;
+      const gl = context;
+      context = null;
+      if (gl && !gl.isContextLost()) gl.getExtension('WEBGL_lose_context')?.loseContext();
+    }
   }
 
   function geometry(): void {
@@ -105,8 +126,7 @@ function mount(host: HTMLElement): void {
   }
 
   function phoneEdge(): number {
-    if (active === 0) return Math.min(acts[0]!.copyTop - 6, viewport * 0.50 - 44);
-    return acts[active]!.copyTop - 6;
+    return active === 0 ? viewport * 0.50 - 44 : acts[active]!.copyTop - 6;
   }
 
   function layout(nextExtended: boolean): void {
@@ -136,6 +156,7 @@ function mount(host: HTMLElement): void {
   function setBlock(index: number): void {
     if (blockIndex === index) return;
     blockIndex = index;
+    intro.hidden = index !== 0;
     blocks.forEach((block, k) => {
       block.hidden = k !== index;
       headings[k]!.hidden = k !== index;
@@ -145,8 +166,11 @@ function mount(host: HTMLElement): void {
   }
 
   function selectPoster(index: number, local: number): void {
-    const posters = acts[index]!.posters;
-    posters.forEach((poster, k) => { poster.hidden = k !== Math.min(local, posters.length - 1); });
+    const act = acts[index]!;
+    const next = Math.min(local, act.posters.length - 1);
+    if (next === act.poster) return;
+    act.poster = next;
+    act.posters.forEach((poster, k) => { poster.hidden = k !== next; });
   }
 
   function presentBlock(rendered: number): void {
@@ -181,12 +205,14 @@ function mount(host: HTMLElement): void {
     }
     if (extended) {
       const incoming = active === 0 ? 1 : clamp((line - act.top) / (0.15 * viewport));
-      const outgoing = clamp((act.top + act.length - line) / (0.15 * viewport));
-      const alpha = Math.min(incoming, outgoing);
+      const leaving = clamp((act.top + act.length - line) / (0.15 * viewport));
+      // The last 5% of the block act gathers the averages. Begin fading
+      // just before that flight and finish before the pooled label appears.
+      const outgoing = active === 2 ? Math.min(leaving, 1 - ramp(local, 0.935, 0.966)) : leaving;
       const pinTop = Math.max(act.top - yScroll,
         Math.min(0, act.top + act.length - yScroll - act.pinHeight));
       const adjust = act.pinHeight <= viewport + 1 ? -pinTop : 0;
-      act.pin.style.setProperty('--j-opacity', alpha.toFixed(3));
+      act.pin.style.setProperty('--j-opacity', Math.min(incoming, outgoing).toFixed(3));
       act.pin.style.setProperty('--j-slide', `${(adjust + 7 * (outgoing - incoming)).toFixed(2)}px`);
     }
 
@@ -203,16 +229,15 @@ function mount(host: HTMLElement): void {
         if (!extended) presentBlock(target);
         break;
       case 3:
-        // The two holds each occupy 38% of this act. The next act
-        // owns the departure from the two scores to the test answers.
         target = 6 + ramp(local, 0.38, 0.62);
         selectPoster(3, Math.round(target) - 6);
         break;
       case 4:
-        target = 7 + ramp(local, 0, 0.18) + ramp(local, 0.76, 1);
+        target = 7 + ramp(local, 0, 0.18) + ramp(local, 0.80, 1);
         break;
       default:
-        target = 9;
+        target = returnPhoto + ramp(local, 0.32, 0.68);
+        selectPoster(active, Math.round(target) - returnPhoto);
     }
     if (covered || document.hidden) stop();
     else {
@@ -222,16 +247,14 @@ function mount(host: HTMLElement): void {
   }
 
   function fallback(): void {
+    if (failed || signal.aborted) return;
     failed = true;
-    bootGeneration++;
-    stop();
     live = false;
-    controls.hidden = true;
+    setControlsHidden(true);
     host.removeAttribute('data-live');
     host.removeAttribute('data-capture');
     if (window.__scene) window.__scene.ready = false;
-    world?.dispose();
-    world = undefined;
+    releaseGraphics();
     layout(false);
     track();
   }
@@ -253,16 +276,16 @@ function mount(host: HTMLElement): void {
       const difference = value - target;
       const slope = speed + 12 * difference;
       const decay = Math.exp(-12 * dt);
-      value = clamp(target + (difference + slope * dt) * decay, 0, 9);
+      value = clamp(target + (difference + slope * dt) * decay, 0, relief);
       speed = (speed - 12 * slope * dt) * decay;
       if (Math.abs(value - target) + Math.abs(speed) < 0.0001) {
         value = target;
         speed = 0;
       }
       clock += dt;
-      const follow = 1 - Math.exp(-3.5 * dt);
-      x += (pointerX - x) * follow;
-      y += (pointerY - y) * follow;
+      const followPointer = 1 - Math.exp(-3.5 * dt);
+      x += (pointerX - x) * followPointer;
+      y += (pointerY - y) * followPointer;
     }
     try {
       if (active === 2) presentBlock(value);
@@ -270,11 +293,12 @@ function mount(host: HTMLElement): void {
       if (!live) {
         live = true;
         host.setAttribute('data-live', '');
-        controls.hidden = still;
+        setControlsHidden(still);
         if (window.__scene) window.__scene.ready = true;
       }
-      if (active === 0 && document.activeElement !== range) {
-        range.value = String(Math.round(clamp(manual ?? value) * 100));
+      if (active === 0) {
+        const percent = Math.round(clamp(manual ?? value) * 100);
+        if (range.valueAsNumber !== percent) range.valueAsNumber = percent;
       }
     } catch {
       fallback();
@@ -286,10 +310,9 @@ function mount(host: HTMLElement): void {
   async function boot(): Promise<void> {
     if (!idlePassed || failed || started || covered || document.hidden || (still && !shoot)) return;
     started = true;
-    const generation = ++bootGeneration;
     try {
       if (query.get('gl') === 'off' || hints.connection?.saveData) return fallback();
-      const gl = canvas.getContext('webgl2', {
+      const gl = context = canvas.getContext('webgl2', {
         alpha: false, antialias: false, stencil: false, depth: true,
         failIfMajorPerformanceCaveat: !allowSoftware, powerPreference: 'default',
       });
@@ -301,8 +324,9 @@ function mount(host: HTMLElement): void {
       const low = software || (hints.deviceMemory ?? 8) <= 4 || (navigator.hardwareConcurrency || 4) <= 4;
       const cap = low ? 1 : matchMedia('(pointer:coarse)').matches || /Intel|Mali/i.test(gpu) ? 1.4 : 1.8;
       const { createWorld } = await import('../scene/world');
-      const next = await createWorld(canvas, gl, labels, cap, signal);
-      if (generation !== bootGeneration || signal.aborted) {
+      graphics.signal.throwIfAborted();
+      const next = await createWorld(canvas, gl, labels, cap, graphics.signal);
+      if (graphics.signal.aborted) {
         next.dispose();
         return;
       }
@@ -312,7 +336,7 @@ function mount(host: HTMLElement): void {
       value = target;
       invalidate();
     } catch {
-      if (!signal.aborted) fallback();
+      fallback();
     }
   }
 
@@ -322,7 +346,7 @@ function mount(host: HTMLElement): void {
     replayTime = -1;
     manual = null;
     host.toggleAttribute('data-paused', still);
-    controls.hidden = !live || still;
+    setControlsHidden(!live || still);
     layout(!!world && !still);
     track();
   }
@@ -358,13 +382,13 @@ function mount(host: HTMLElement): void {
   }, { signal }));
   range.addEventListener('input', () => {
     replayTime = -1;
-    manual = target = Number(range.value) / 100;
+    manual = target = range.valueAsNumber / 100;
     invalidate();
   }, { signal });
   replay.addEventListener('click', () => {
     if (still) return;
     replayTime = manual = target = value = speed = 0;
-    range.value = '0';
+    range.valueAsNumber = 0;
     invalidate();
   }, { signal });
   host.addEventListener('focusin', event => {
@@ -395,6 +419,14 @@ function mount(host: HTMLElement): void {
     world?.resize();
     track();
   };
+  function watchDensity(): void {
+    const density = matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
+    density.addEventListener('change', () => {
+      resize();
+      watchDensity();
+    }, { once: true, signal });
+  }
+  watchDensity();
   const observer = new ResizeObserver(resize);
   observer.observe(host);
   observer.observe(canvas);
@@ -409,8 +441,7 @@ function mount(host: HTMLElement): void {
     if (!event.persisted) {
       end.abort();
       observer.disconnect();
-      world?.dispose();
-      world = undefined;
+      releaseGraphics();
     }
   }, { signal });
 

@@ -1,12 +1,10 @@
 ---
 import katex from "katex";
-interface Props { tex: string; meaning: string }
-const { tex, meaning } = Astro.props;
-const math = katex.renderToString(tex, {
-  displayMode: true, output: "mathml", throwOnError: true, trust: false,
-});
+interface Props { tex: string; meaning: string; spoken: string }
+const { tex, meaning, spoken } = Astro.props;
+const math = katex.renderToString(tex,{displayMode:true,output:"mathml",throwOnError:true,trust:false});
 ---
 <figure class="reader-equation">
-  <div class="reader-math" set:html={math}></div>
+  <div class="reader-math" role="math" aria-label={spoken}><div aria-hidden="true" set:html={math}></div></div>
   <figcaption>{meaning}</figcaption>
 </figure>

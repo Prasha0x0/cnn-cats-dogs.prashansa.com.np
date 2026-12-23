@@ -44,7 +44,7 @@ function showMotion() {
     motionButton.title = reduced.matches ? 'Motion paused by system preference' : still ? 'Resume motion' : 'Pause motion';
     motionButton.setAttribute('aria-label', reduced.matches ? motionButton.title : 'Pause motion');
   }
-  document.dispatchEvent(new CustomEvent('site:still', { detail: { still } }));
+  document.dispatchEvent(new CustomEvent('site:still', {detail: {still}}));
 }
 
 themeButton?.addEventListener('click', () => {
@@ -77,6 +77,24 @@ darkScheme.addEventListener('change', showTheme);
 reduced.addEventListener('change', showMotion);
 showTheme();
 showMotion();
+
+const notes = document.querySelectorAll<HTMLDetailsElement>('details[data-reading-note]');
+if (notes.length) {
+  const margin = matchMedia('(min-width: 760px)');
+  const syncNotes = () => {
+    for (const note of notes) note.open = margin.matches;
+  };
+  syncNotes();
+  margin.addEventListener('change', syncNotes);
+  let previouslyOpen: boolean[] = [];
+  window.addEventListener('beforeprint', () => {
+    previouslyOpen = Array.from(notes, note => note.open);
+    notes.forEach(note => { note.open = true; });
+  });
+  window.addEventListener('afterprint', () => {
+    notes.forEach((note, index) => { note.open = previouslyOpen[index] ?? margin.matches; });
+  });
+}
 
 if ('IntersectionObserver' in window) {
   const observer = new IntersectionObserver(entries => {

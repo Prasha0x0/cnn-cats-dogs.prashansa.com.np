@@ -5,23 +5,25 @@ import { imageRegistry } from '../../assets/generated/registry';
 import { run } from '../../data/run';
 const {scale,ratio,rotation,jitter,flip} = run.augmentation;
 type Control = [string,string,number,number,number];
-const gauges: Control[] = [
+const gauges:Control[] = [
   ['area','Crop area',...scale,1],['angle','Rotation',-rotation,rotation,0],
   ...['Brightness','Contrast','Saturation'].map((name):Control => [name.toLowerCase(),name,1-jitter,1+jitter,1])
 ];
-const controls: Control[] = [...gauges,['ratio','Width to height',...ratio,1],['left','Horizontal position',0,1,.5],['top','Vertical position',0,1,.5]];
-const dog = imageRegistry[5]['input-1'];
-const display = (key:string,n:number) => key==='area'?`${Math.round(n*100)}%`:key==='angle'?`${n}°`:`${n.toFixed(1)}×`;
+const controls:Control[] = [...gauges,['ratio','Width to height',...ratio,1],['left','Horizontal position',0,1,.5],['top','Vertical position',0,1,.5]];
+const dog=imageRegistry[5]['input-1'];
+const display=(key:string,n:number) => key==='area'?`${Math.round(n*100)}%`:key==='angle'?`${n}°`:`${n.toFixed(1)}×`;
 ---
-<Stage id="augmentation" plate="Plate 03 / Training views" title="Roll a new view" goal="Roll nine training views of one crop, then pick a frame to inspect its settings." challenge="Find a frame with a black corner. Set its rotation to zero.">
+<Stage id="augmentation" plate="Plate 03 / Training views" title="Roll a new view" goal="Make example views of a saved test crop using the kinds of changes the trainer used." challenge="Look at the corners of these two copies. Set rotation to 0° in the second view.">
   <div slot="visual">
-    <figure data-static><img class="lab-square" src={dog.src} width={dog.width} height={dog.height} alt="Original square crop of the dog." loading="lazy" /><figcaption>The folder label stays the same when the training view changes.</figcaption></figure>
+    <figure data-static><img class="lab-square" src={dog.src} width={dog.width} height={dog.height} alt="Original square crop of the dog." loading="lazy" /><figcaption>Rotating the crop can leave black corners. Its folder label stays the same.</figcaption></figure>
     <div data-interactive>
-      <div class="lab-buttons"><button data-roll>Roll the dice</button><button data-reset>Reset</button></div>
-      <div class="aug-plates">
-        <figure><canvas data-result width={run.imgSize} height={run.imgSize} aria-label="Selected training view"></canvas><figcaption data-frame-caption>Selected view</figcaption></figure>
-        <figure><div class="contact-sheet" role="group" aria-label="Nine training views">{Array.from({length:9},(_,i) => <button data-contact aria-label={`Inspect frame ${i+1}`}><canvas width={run.imgSize} height={run.imgSize} aria-hidden="true"></canvas><span>{i+1}</span></button>)}</div><figcaption>Contact sheet · Pick a frame</figcaption></figure>
+      <div class="lab-buttons"><button data-zero>Set rotation to 0°</button><button data-roll>Roll the dice</button><button data-reset>Reset</button></div>
+      <div class="aug-plates rotation-pair">
+        <figure data-reference><canvas width={run.imgSize} height={run.imgSize} aria-label="Fixed rotated reference"></canvas><figcaption>Reference · {rotation}°</figcaption></figure>
+        <figure><canvas data-result data-source-side={run.decodedSide} width={run.imgSize} height={run.imgSize} aria-label="Selected example view"></canvas><figcaption data-frame-caption>Second view · {rotation}°</figcaption></figure>
+        <figure data-contact-plate hidden><div class="contact-sheet" role="group" aria-label="Nine example views">{Array.from({length:9},(_,i) => <button data-contact aria-label={`Inspect frame ${i+1}`}><canvas width={run.imgSize} height={run.imgSize} aria-hidden="true"></canvas><span>{i+1}</span></button>)}</div><figcaption>Contact sheet · Pick a frame</figcaption></figure>
       </div>
+      <div><h3>Recent views</h3><div class="lab-film" data-history></div></div>
     </div>
   </div>
   <div data-interactive data-flip-chance={flip}>
@@ -33,7 +35,6 @@ const display = (key:string,n:number) => key==='area'?`${Math.round(n*100)}%`:ke
       <label class="lab-check"><input type="checkbox" /> Flip horizontally</label><p data-order></p>
     </details>
   </div>
-  <div slot="strip" data-interactive><h3>Recent views</h3><div class="lab-film" data-history></div></div>
-  <div slot="note"><p>This example starts with a saved test crop. The trainer sampled views from a decoded square. It cropped, resized, flipped, rotated and changed colour. Browser resampling can give different pixels.</p><p>The trainer scaled RGB to [0, 1], then normalised each channel. The means were [{run.normalization.mean.join(', ')}]. The standard deviations were [{run.normalization.std.join(', ')}].</p></div>
+  <div slot="note"><p>The trainer sampled a rectangle on its {run.decodedSide} × {run.decodedSide} decoded square. It rounded the width and height before checking the fit, then chose whole-pixel offsets. The lab uses that grid on a saved test crop. Browser resampling can give different pixels.</p><p>The trainer cropped, resized, flipped, rotated and changed colour. It scaled RGB to [0, 1], then normalised each channel. The means were [{run.normalization.mean.join(', ')}]. The standard deviations were [{run.normalization.std.join(', ')}].</p></div>
   <PhotoCredit slot="credit" />
 </Stage>

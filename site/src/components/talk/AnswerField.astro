@@ -4,31 +4,21 @@ interface Props { model: ModelId }
 const data = models.find(m => m.id === Astro.props.model)!;
 const columns = 40;
 const pitch = 12;
-const width = columns * pitch;
-const rightRows = Math.ceil(data.correct / columns);
-const wrongRows = Math.ceil(data.errors / columns);
-const separation = pitch;
-const wrongTop = rightRows * pitch + separation;
-const height = wrongTop + wrongRows * pitch;
-const x = (i: number) => (i % columns + 0.5) * pitch;
-const y = (i: number) => (Math.floor(i / columns) + 0.5) * pitch;
+const rightTop = (Math.ceil(data.errors / columns) + 1) * pitch;
+const height = rightTop + Math.ceil(data.correct / columns) * pitch;
+const x = (i: number) => (i % columns + .5) * pitch;
+const y = (i: number) => (Math.floor(i / columns) + .5) * pitch;
 ---
-<figure class:list={["answer-field", data.id]}>
+<figure class:list={["answer-field", "error-field", data.id]}>
   <header class="answer-head">
-    <b class="value">{data.correct}</b>
-    <div><h3>{data.name}</h3><p>right out of {data.total}</p></div>
+    <b class="value">{data.errors}</b>
+    <div><h3>{data.name}</h3><p>errors out of {data.total}</p></div>
   </header>
-  <svg class="answer-marks" viewBox={`0 0 ${width} ${height}`} role="img"
-    aria-label={`${data.correct} filled circles for right answers. Below them, ${data.errors} brick crosses for errors.`}>
-    {Array.from({length: data.correct}, (_, i) => <circle cx={x(i)} cy={y(i)} r="4.55" />)}
-    {Array.from({length: data.errors}, (_, i) =>
-      <path d={`M${x(i) - 3.8} ${wrongTop + y(i) - 3.8}l7.6 7.6m0 -7.6l-7.6 7.6`} />)}
+  <svg class="answer-marks" viewBox={`0 0 ${columns * pitch} ${height}`} role="img"
+    aria-label={`${data.errors} brick crosses for errors, followed by ${data.correct} circles for correct answers.`}>
+    {Array.from({length: data.errors}, (_,i) =>
+      <path d={`M${x(i)-3.8} ${y(i)-3.8}l7.6 7.6m0 -7.6l-7.6 7.6`} />)}
+    {Array.from({length: data.correct}, (_,i) => <circle cx={x(i)} cy={rightTop + y(i)} r="3.6"/>)}
   </svg>
-  <div class="answer-summary">
-    <p><strong>{data.percent.toFixed(1)}% correct</strong><span>{data.errors} errors</span></p>
-    <svg viewBox="0 0 100 1.35" aria-hidden="true">
-      <rect width="100" height="1.35" fill="#d4dadc" />
-      <rect class="accuracy-fill" width={data.accuracy * 100} height="1.35" />
-    </svg>
-  </div>
+  <figcaption>{data.correct} correct · {data.errors} wrong</figcaption>
 </figure>

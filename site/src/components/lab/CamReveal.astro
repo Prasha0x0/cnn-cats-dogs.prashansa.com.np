@@ -3,11 +3,12 @@ import Stage from './Stage.astro';
 import PhotoCredit from './PhotoCredit.astro';
 import { camCases, run } from '../../data/run';
 import { imageRegistry } from '../../assets/generated/registry';
-const crops = imageRegistry[5];
-const first = crops['input-1'];
+const crops=imageRegistry[5];
+const first=crops['input-1'];
+const question=(c:typeof camCases[number]) => `The model called this ${c.actual.toLowerCase()} a ${c.predicted.toLowerCase()}. Where do you expect the ${c.predicted} map to be warmest?`;
 ---
-<Stage id="grad-cam" plate="Plate 05 / Grad-CAM" title="Where would you look?" goal="Mark one spot on the photo, then compare it with the saved map." challenge="Pick a spot on the first dog. Does the map look warmer there or beside its face?">
-  <div slot="visual" data-alpha={run.cam.alpha}>
+<Stage id="grad-cam" plate="Plate 05 / Grad-CAM" title="Where would you look?" goal="Choose a spot, then reveal the saved map." challenge={question(camCases[0])}>
+  <div slot="visual" data-alpha={run.cam.alpha} data-map-side={run.cam.side}>
     <figure><div class="lab-compare">
       <img data-before src={first.src} width={first.width} height={first.height} loading="lazy" alt="Dog in column 1 of the saved gallery." />
       <div class="lab-overlay" data-layer hidden><img data-after alt="" width={first.width} height={first.height} /></div>
@@ -15,19 +16,22 @@ const first = crops['input-1'];
       <button data-interactive class="spot-picker" aria-label="Mark a spot. Tap the photo or use arrow keys, then Enter or Space." aria-describedby="spot-help"></button>
       <span class="spot-mark" aria-hidden="true" hidden></span>
       <input class="lab-wipe" hidden type="range" min="0" max="100" value="50" aria-label="Width of saved overlay" />
-    </div><figcaption data-caption>Column 1. Look at the original crop before you reveal the map.</figcaption></figure>
+    </div><figcaption data-caption>Column 1. Look at the photo before revealing the map.</figcaption></figure>
     <div data-interactive>
       <div class="lab-buttons"><button data-reveal disabled>Reveal map</button><button data-reset>Reset</button></div>
       <p id="spot-help">Tap a spot, or focus the photo and use the arrows. Press Enter to mark it.</p>
     </div>
   </div>
-  <div data-interactive><p data-answer></p><p class="lab-result" data-reading></p></div>
-  <div slot="strip"><div class="lab-film cam-film" data-interactive>{camCases.map(c => <button data-frame data-overlay={crops[`overlay-${c.column}`].src}
-    data-actual={c.actual} data-answer={`Actual ${c.actual}. ResNet18 predicted ${c.predicted} (${c.score}% rounded).`} data-observation={c.observation}>
-    <img src={crops[`input-${c.column}`].src} width="120" height="120" loading="lazy" alt="" />
-    <span>0{c.column} · {c.predicted}<small>{c.score}% · {c.actual===c.predicted?'✓ Right':'× Wrong'}</small></span></button>)}</div>
-    <details data-static><summary>Reveal the six saved maps</summary><div class="lab-static-gallery">{camCases.map(c => <figure><img loading="lazy" src={crops[`overlay-${c.column}`].src} width="160" height="160" alt={`Saved map for column ${c.column}`} /><figcaption>Actual {c.actual}. Predicted {c.predicted}, {c.score}% rounded. {c.observation}</figcaption></figure>)}</div></details>
+  <div data-interactive>
+    <p data-answer></p><p class="lab-result" data-reading></p>
+    <h3 class="cam-film-heading">Saved test crops</h3>
+    <div class="lab-film cam-film">{camCases.map(c => <button data-frame data-overlay={crops[`overlay-${c.column}`].src}
+      data-actual={c.actual} data-question={question(c)} data-answer={`Folder label ${c.actual}. The displayed ${c.predicted} probability rounds to ${c.score}%.`}
+      data-observation={c.column===1?c.observation:`ResNet18 predicted ${c.predicted} for this crop.`}>
+      <img src={crops[`input-${c.column}`].src} width="120" height="120" loading="lazy" alt="" />
+      <span>0{c.column} · {c.predicted}<small>{c.score}% · {c.actual===c.predicted?'✓ Right':'× Wrong'}</small></span></button>)}</div>
   </div>
-  <div slot="note"><p>Each map starts at {run.cam.side} × {run.cam.side} in {run.cam.layer}. The script takes gradients of the chosen class score before softmax converts the scores to probabilities. Each map has its own scale.</p><p>The divider shows the saved composite. The spot reading subtracts the original photo's share of that colour blend and compares the red and blue channels. Similar levels give a middle reading. A warm area is linked to the chosen class score. It cannot prove what caused the answer.</p></div>
-  <div slot="credit"><p>The gallery shows the first six test crops in order. The script chose ResNet18 using rounded test accuracy.</p><PhotoCredit /></div>
+  <details data-static><summary>Reveal the six saved maps</summary><div class="lab-static-gallery">{camCases.map(c => <figure><img loading="lazy" src={crops[`overlay-${c.column}`].src} width="160" height="160" alt={`Saved map for column ${c.column}`} /><figcaption>Folder label {c.actual}. Predicted {c.predicted}. Probability rounded to {c.score}%. {c.column===1 && c.observation}</figcaption></figure>)}</div></details>
+  <div slot="note"><p>For the opening dog, Grad-CAM uses the raw Cat score before softmax converts the two raw scores to probabilities. The script takes gradients at {run.cam.layer}. Each crop has its own colour scale.</p><p>Compare the colour at your spot with the rest of the saved overlay. The reading estimates its warmth from the saved blend. The model probability applies to the whole crop. A warm area alone cannot prove what caused an answer.</p></div>
+  <div slot="credit"><p>The gallery shows the first six test crops in order. For the published figures, the script chose ResNet18 because it had the higher rounded test accuracy. The current trainer chooses the highest peak validation accuracy. A tie selects SimpleCNN.</p><PhotoCredit /></div>
 </Stage>

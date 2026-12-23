@@ -5,35 +5,50 @@ import Frieze from '../components/Frieze.astro';
 import ModelBars from '../components/ModelBars.astro';
 import { links, run, figureMeta } from '../data/run';
 import '../styles/story.css';
+const count = (n: number) => n.toLocaleString('en-GB');
 ---
 <Base title="About this project" route="/about/" description="Inspect the code, test counts and five saved figures from Prashansa Tuladhar’s cats and dogs experiment.">
   <div class="wrap about-head">
     <header>
       <p class="byline">A project by <a href={links.author}>Prashansa Tuladhar</a></p>
       <h1>About this project</h1>
-      <p class="lead">Can a model tell a cat from a dog? Both models learned from the same {run.split.train.toLocaleString('en-GB')} project photos. ResNet18 also brought features learned from ImageNet. The saved figures show what the models learned and where they went wrong.</p>
+      <p class="lead">Can a model tell a cat from a dog? A convolutional neural network trained from scratch (SimpleCNN) learned from {count(run.split.train)} pet photos. ResNet18 started with weights from earlier training on ImageNet. Training on the same pet photos updated those weights too.</p>
+      <p class="about-intro">The figures compare both models’ training curves and test answers. Two galleries show individual ResNet18 errors and maps for its predictions.</p>
       <a class="action" href={links.snapshot}>Inspect the source</a>
     </header>
-    <aside class="about-result" aria-label="Test result"><ModelBars unit="count"/></aside>
+    <aside class="about-result" aria-label="Published test result"><ModelBars unit="count"/></aside>
   </div>
-  <Frieze variant="fish"/>
+  <section class="making-of">
+    <Frieze variant="fish"/>
+    <div class="wrap making-spread">
+      <div><h2>How the scene was made</h2>
+        <p>The journey starts with an original point drawing. In the photo view, each point represents one pixel from Fig. 5. A printed caption covered 117 pixels near the bottom. We filled them from the rows above. Fixed example filters make the patterns inside the scratch CNN. We estimated the {run.cam.side} × {run.cam.side} Grad-CAM map from the colours of the saved overlay. We drew the pixel animals in the frieze and at the window by hand for this site.</p>
+      </div>
+      <Frieze variant="window"/>
+    </div>
+  </section>
   <article id="sources" class="wrap sources">
     <h2>Sources and licences</h2>
-    <p>The figures and counts come from one saved run. Check the code at revision <a href={links.snapshot}><code>{run.revision.slice(0,7)}</code></a>.</p>
+    <p>The five figures and the counts beside them come from the published run. Check the code at revision <a href={links.snapshot}><code>{run.revision.slice(0,7)}</code></a>.</p>
     <section class="source-entry"><h3>The experiment</h3><div>
-      <p>The <a href={links.script}>training script</a> holds the decoded photos in memory. It uses seed {run.seed} to split {run.imagesUsed.toLocaleString('en-GB')} photos by file. It trains a scratch CNN and adjusts a ResNet18 model that first learned from ImageNet.</p>
-      <p>The script saves weights when validation accuracy improves. It reloads the best weights for the test. The <a href={links.metrics}>metrics file</a> gives the split sizes and rounded test results. The archive has no weights, hardware log or resume state. Run time depends on the machine.</p>
+      <p>The <a href={links.script}>training script</a> holds the decoded photos in memory. It selected {count(run.maxPerClass)} files per class before decoding. It read all {count(run.imagesUsed)} selected files in the published run. It shuffled them together with seed {run.seed} and split by file. Related photos could appear in different sets.</p>
+      <p>After each epoch the script checked validation accuracy. At a new high it saved a copy of the weights. It reloaded each model’s best weights for the test. The <a href={links.metrics}>metrics file</a> records the split sizes and rounded test results. The published archive contains neither weights file. It also lacks a hardware log and a resume state. Run time depends on the machine.</p>
+    </div></section>
+    <section id="repeat" class="source-entry"><h3>The CPU repeat</h3><div>
+      <p>On <time datetime="2026-12-23">23 December 2026</time>, a second full run used the published settings on a CPU. It read 3,999 of the 4,000 selected files. The script splits the files it can read. This time it used 2,799 for training, 599 for validation and 601 for testing.</p>
+      <p>Test accuracy was 0.7354 for SimpleCNN and 0.9484 for ResNet18. Both runs used seed {run.seed}. To measure how accuracy varies with the seed, repeat the experiment with several seeds.</p>
     </div></section>
     <section class="source-entry"><h3>The five figures</h3><div>
-      <p>These PNG files are the original outputs. The site uses smaller copies and crops. The lab applies example filters in your browser. Neither trained model runs on the site.</p>
+      <p>The links open the original PNG files. The site uses smaller copies and crops. The lab applies example filters in your browser. Neither trained classifier runs on the site.</p>
       <Figure id={5}/>
+      <p>The current script chooses the gallery model by its highest validation accuracy. A tie selects SimpleCNN. Both script versions use validation accuracy to choose each model’s weights.</p>
       <ol class="source-list">{Object.values(figureMeta).map(f => <li><a href={f.original}><span>Fig. {f.id}</span>{f.title}<span>PNG</span></a></li>)}</ol>
     </div></section>
     <section class="source-entry"><h3>Code and photos</h3><div>
       <p>The <a href={links.licence}>BSD Zero Clause licence</a> covers the code. Figs. 1, 4 and 5 contain <a href={links.dataset}>photos from Microsoft Cats and Dogs, via Kaggle</a>. The dataset has separate terms. Check the source before you reuse a photo.</p>
     </div></section>
     <section class="source-entry"><h3>Type and contact</h3><div>
-      <p>The site serves its fonts locally. Read the notices for <a href="/licences/newsreader.txt">Newsreader</a>, <a href="/licences/manrope.txt">Manrope</a>, <a href="/licences/arimo.txt">Arimo</a> and <a href="/licences/courier-prime.txt">Courier Prime</a>.</p>
+      <p>Read the typeface notices for <a href="/licences/newsreader.txt">Newsreader</a>, <a href="/licences/manrope.txt">Manrope</a>, <a href="/licences/arimo.txt">Arimo</a> and <a href="/licences/courier-prime.txt">Courier Prime</a>.</p>
       <p><a href="/talk/">Read the talk slides</a>. Find Prashansa’s work and contact details on <a href={links.author}>her portfolio</a>.</p>
     </div></section>
   </article>

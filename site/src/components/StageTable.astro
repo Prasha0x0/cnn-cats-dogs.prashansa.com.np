@@ -11,7 +11,8 @@ const caption = model === "scratch" ? "Table 2. SimpleCNN stages" : "Table 3. Re
     <table>
       <caption>{caption}</caption>
       <thead><tr><th scope="col">Stage</th><th scope="col">Operation</th><th scope="col">Output per image</th><th scope="col" class="num">Parameters</th></tr></thead>
-      <tbody>{rows.map(row => <tr><th scope="row">{row.name}</th><td>{row.operation.replaceAll("normalization", "normalisation")}</td><td>{row.shape}</td><td class="num">{row.parameters.toLocaleString("en-GB")}</td></tr>)}</tbody>
+      <tbody>{rows.map(row => <tr><th scope="row">{row.name}</th><td>{row.operation.replaceAll("normalization","normalisation")}</td>
+        <td>{row.shape.replace(/(\d+)\s*logits/,"$1 raw class scores")}</td><td class="num">{row.parameters.toLocaleString("en-GB")}</td></tr>)}</tbody>
       <tfoot><tr><th scope="row" colspan="3">Total trainable parameters</th><td class="num">{data.parameters.toLocaleString("en-GB")}</td></tr></tfoot>
     </table>
   </div>

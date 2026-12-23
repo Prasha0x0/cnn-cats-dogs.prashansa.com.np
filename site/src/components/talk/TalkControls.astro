@@ -3,33 +3,45 @@ import { slides } from "../../data/slides";
 ---
 <div class="talk-toolbar">
   <div class="talk-buttons" data-js-controls hidden role="group" aria-label="Presentation controls">
-    <button type="button" data-action="prev" aria-label="Previous slide">←</button>
-    <span data-position>1 / {slides.length}</span>
-    <button type="button" data-action="next" aria-label="Next slide">→</button>
-    <button type="button" data-action="overview" aria-haspopup="dialog" aria-controls="talk-panel">Overview</button>
-    <button type="button" data-action="notes" aria-haspopup="dialog" aria-controls="talk-panel">Notes</button>
-    <button type="button" data-action="full" aria-pressed="false">Full screen</button>
-    <button type="button" data-action="help" aria-haspopup="dialog" aria-controls="talk-panel" aria-label="Keyboard shortcuts">?</button>
+    <button type="button" data-action="prev" aria-label="Previous slide">Previous</button>
+    <span data-position>1 of {slides.length}</span>
+    <button type="button" data-action="next" aria-label="Next slide">Next</button>
+    <button type="button" class="phone-more" data-action="more" aria-controls="talk-panel" aria-haspopup="dialog">More</button>
+    <button type="button" class="wide-control" data-action="overview" aria-haspopup="dialog" aria-controls="talk-panel">Overview</button>
+    <button type="button" class="wide-control" data-action="notes" aria-haspopup="dialog" aria-controls="talk-panel">Notes</button>
+    <button type="button" class="wide-control" data-action="full" aria-pressed="false">Full screen</button>
+    <button type="button" class="wide-control" data-action="help" aria-haspopup="dialog" aria-controls="talk-panel" aria-label="Keyboard shortcuts">?</button>
   </div>
   <nav aria-label="Talk resources"><a href="/paper/">Paper</a><a href="/talk/cats-and-dogs-talk.pdf" download>Talk PDF ↓</a></nav>
 </div>
 <nav class="talk-ticks" aria-label="Choose a slide">
-  {slides.map((s, i) => <a href={`#slide-${i + 1}`} data-tick={i} aria-label={`Slide ${i + 1}. ${s.title}`} title={`${i + 1}. ${s.title}`}><span></span></a>)}
+  {slides.map((s,i) => <a href={`#slide-${i + 1}`} data-tick={i} aria-label={`Slide ${i + 1}. ${s.title}`} title={`${i + 1}. ${s.title}`}><span></span></a>)}
 </nav>
 <p class="talk-sr" role="status" aria-atomic="true" data-live></p>
 <dialog id="talk-panel" class="talk-dialog" aria-labelledby="talk-panel-title">
   <div class="dialog-head"><h2 id="talk-panel-title">Slide overview</h2><button type="button" data-close autofocus>Close</button></div>
+  <div data-panel="more" hidden>
+    <div class="more-actions">
+      <button type="button" data-command="overview">Overview</button>
+      <button type="button" data-command="notes">Speaker notes</button>
+      <button type="button" data-command="full" aria-pressed="false">Full screen</button>
+      <button type="button" data-command="help">Keyboard shortcuts</button>
+      <a href="/paper/">Read the paper</a>
+      <a href="/talk/cats-and-dogs-talk.pdf" download>Download talk PDF</a>
+      <a href="/paper/cats-and-dogs-paper.pdf" download>Download paper PDF</a>
+    </div>
+  </div>
   <div data-panel="notes" hidden></div>
   <nav data-panel="overview" aria-label="Slide overview" hidden>
     <ol class="overview-grid">
-      {slides.map((s, i) => <li><a href={`#slide-${i + 1}`} data-jump={i}><span class="miniature" aria-hidden="true"></span><span>{i + 1}. {s.title}</span></a></li>)}
+      {slides.map((s,i) => <li><a href={`#slide-${i + 1}`} data-jump={i}><span class="miniature" aria-hidden="true"></span><span>{i + 1}. {s.title}</span></a></li>)}
     </ol>
   </nav>
   <dl data-panel="help" hidden>
     <dt>Next or previous slide</dt><dd>Right or Left, Down or Up, Page Down or Page Up. Space advances. Shift + Space goes back.</dd>
     <dt>First or last</dt><dd>Home or End</dd>
-    <dt>Notes, overview or full screen</dt><dd>N, O or F</dd>
-    <dt>Help or close</dt><dd>? or Escape</dd>
+    <dt>With focus on the slide</dt><dd>N opens notes, O opens the overview, F changes full screen and ? opens help.</dd>
+    <dt>Close panel</dt><dd>Escape</dd>
     <dt>Touch</dt><dd>Swipe left or right across the slide.</dd>
   </dl>
 </dialog>

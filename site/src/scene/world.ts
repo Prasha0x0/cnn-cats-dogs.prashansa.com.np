@@ -28,7 +28,7 @@ function direction(yaw: number, elevation: number): Vector3 {
   return new Vector3(Math.sin(y) * Math.cos(e), Math.sin(e), Math.cos(y) * Math.cos(e));
 }
 
-function fit(frame: Frame, width: number, height: number, focal: number, fillBoost: number): Rig {
+function fit(frame: Frame, width: number, height: number, focal: number, boost: number): Rig {
   const [yaw, elevation, fill, drift] = views[frame.id]!;
   const right = new Vector3(Math.cos(yaw * radians), 0, -Math.sin(yaw * radians));
   const back = direction(yaw, elevation);
@@ -50,24 +50,21 @@ function fit(frame: Frame, width: number, height: number, focal: number, fillBoo
     pivot.addScaledVector(right, (left + edge) / 2).addScaledVector(up, (bottom + top) / 2);
   }
   let distance = Math.max(0.15, frame.size.z * 0.25);
-  const sx = 2 * focal / Math.max(1, width * fill * fillBoost);
-  const sy = 2 * focal / Math.max(1, height * fill * fillBoost);
+  const sx = 2 * focal / Math.max(1, width * fill * boost);
+  const sy = 2 * focal / Math.max(1, height * fill * boost);
+  const diameter = frame.point * (frame.id === 'pets' ? 1.18 : 1);
   for (let k = 0; k < positions.length / 3; k++) {
     const size = frame.ink[k * 4 + 3]!;
     if (!size) continue;
     p.fromArray(positions, k * 3).sub(pivot);
-    const diameter = frame.point * (frame.id === 'pets' ? 1.18 : 1);
     const radius = diameter * size / 256;
     distance = Math.max(distance, p.dot(back) + Math.max(
-      (Math.abs(p.dot(right)) + radius) * sx,
-      (Math.abs(p.dot(up)) + radius) * sy,
+      (Math.abs(p.dot(right)) + radius) * sx, (Math.abs(p.dot(up)) + radius) * sy,
     ));
   }
   return { pivot, distance, yaw, elevation, drift };
 }
 
-// The dog sits on the right. Bound its upper silhouette once in world space,
-// including the ears. Eight projected corners also work on a narrow screen.
 function headCorners(pets: Frame): Vector3[] {
   const bounds = new Box3();
   const p = new Vector3();
@@ -93,7 +90,17 @@ export async function createWorld(
 ) {
   const frames = await loadFrames(signal);
   signal.throwIfAborted();
-  return new World(canvas, gl, labelHost, dpr, frames);
+
+  const answers = frames.find(f => f.id === 'answers')!;
+  for (const row of document.querySelectorAll<HTMLElement>('#answers [data-answer-label]')) {
+    const label = answers.labels.find(l => l.id === row.dataset.model);
+    if (label && row.dataset.answerLabel) label.text = row.dataset.answerLabel;
+  }
+
+  // The binary contains ten distinct states. Playback visits the very same
+  // photo buffer twice, first at the input and again just before the relief.
+  const route = [...frames.slice(0, -1), frames[1]!, frames.at(-1)!];
+  return new World(canvas, gl, labelHost, dpr, route);
 }
 
 export class World {
@@ -107,6 +114,8 @@ export class World {
   private readonly dog: Vector3[];
   private readonly head = new Vector4(0.1, 0.35, 0.35, 0.65);
   private readonly cache = new Map<string, Rig>();
+  private readonly host: HTMLElement | null;
+  private rugMeasured = false;
   private shown = -2;
   private tags: { el: HTMLElement; w: number; h: number }[] = [];
   private width = 0;
@@ -122,6 +131,7 @@ export class World {
     private readonly labelHost: HTMLElement, private readonly cap: number,
     private readonly frames: Frame[],
   ) {
+    this.host = canvas.closest<HTMLElement>('.j-journey');
     this.renderer = new WebGLRenderer({ canvas, context: gl, alpha: false, antialias: false });
     this.renderer.debug.onShaderError = () => { throw new Error('Scene shader failed to link'); };
     this.cloud = new Cloud(frames);
@@ -157,6 +167,8 @@ export class World {
     this.renderer.setSize(w, h, false);
     this.cache.clear();
     this.shown = -2;
+    this.rugMeasured = false;
+    this.host?.style.removeProperty('--j-rug-bottom');
   }
 
   private rig(index: number, bottom: number): Rig {
@@ -186,7 +198,8 @@ export class World {
     const yaw = radians * (lerp(ra.yaw, rb.yaw, t) + drift * (Math.sin(time * 0.17) + px * 0.45));
     const elevation = radians * (lerp(ra.elevation, rb.elevation, t) +
       drift * (0.38 * Math.sin(time * 0.13) + py * 0.25));
-    const distance = lerp(ra.distance, rb.distance, t) * (1 + 0.07 * Math.sin(t * Math.PI));
+    const surface = !!a.lattice && !!b.lattice;
+    const distance = lerp(ra.distance, rb.distance, t) * (surface ? 1 : 1 + 0.07 * Math.sin(t * Math.PI));
     this.camera.position.set(Math.sin(yaw) * Math.cos(elevation), Math.sin(elevation),
       Math.cos(yaw) * Math.cos(elevation)).multiplyScalar(distance).add(this.center);
     this.camera.lookAt(this.center);
@@ -195,6 +208,7 @@ export class World {
     const cy = (this.top + bottom) / 2 - (phone ? 0 : network * h * 0.016);
     this.camera.setViewOffset(w, h, w / 2 - cx, h / 2 - cy, w, h);
     this.camera.updateMatrixWorld();
+
     this.point.lerpVectors(a.center, b.center, t);
     this.point.y -= lerp(a.size.y, b.size.y, t) / 2;
     this.point.project(this.camera);
@@ -211,6 +225,12 @@ export class World {
         this.head.z = Math.max(this.head.z, x);
         this.head.w = Math.max(this.head.w, y);
       }
+    }
+    if (phone && phoneEdge !== undefined && value === 0 && !this.rugMeasured) {
+      // The front fringe lies at room coordinate y = -0.108.
+      const rugBottom = Math.round(h * (1 - footY + 0.108 * room));
+      this.host?.style.setProperty('--j-rug-bottom', `${rugBottom}px`);
+      this.rugMeasured = true;
     }
     this.backdrop.set(w, h, footX, footY, room, time, network, clamp(1 - value, 0, 1), this.head);
     this.cloud.frame(this.canvas.width, this.canvas.height, 2 * this.left / w - 1,
@@ -240,6 +260,7 @@ export class World {
   }
 
   dispose(): void {
+    this.host?.style.removeProperty('--j-rug-bottom');
     this.labelHost.replaceChildren();
     this.cloud.dispose();
     this.backdrop.dispose();

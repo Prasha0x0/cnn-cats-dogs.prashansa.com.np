@@ -6,185 +6,164 @@ import TalkControls from "../components/talk/TalkControls.astro";
 import Plate from "../components/talk/Plate.astro";
 import Blocks from "../components/talk/Blocks.astro";
 import AnswerField from "../components/talk/AnswerField.astro";
+import AccuracyPlot from "../components/talk/AccuracyPlot.astro";
+import ErrorCrop from "../components/talk/ErrorCrop.astro";
 import { slides } from "../data/slides";
-import { camCases, links, mistakeCases, models, run, stages } from "../data/run";
+import { camCases, links, models, run, stages } from "../data/run";
 import trainer from "../../../cnn_cats_dogs.py?raw";
 import moduleURL from "../scripts/talk.ts?worker&url";
 import "../styles/talk.css";
+import "../components/talk/presentation.css";
 import "../styles/talk-print.css";
 
 const lines = trainer.split(/\r?\n/);
 const backward = lines.findIndex(line => /\.backward\(\)/.test(line));
-const step = lines.findIndex((line, i) => i >= backward && /\b\w+\.step\(\)/.test(line));
+const step = lines.findIndex((line,i) => i >= backward && /\b\w+\.step\(\)/.test(line));
 let forward = backward;
-while (forward >= 0 && !/=\s*(?:model|net)\s*\(/.test(lines[forward] ?? "")) forward--;
-if (forward < 0 || step < backward || step - forward > 25) throw Error("Check the training excerpt against cnn_cats_dogs.py.");
-const excerpt = lines.slice(forward, step + 1);
+while (forward >= 0 && !/=\s*model\s*\(/.test(lines[forward] ?? "")) forward--;
+if (forward < 0 || step < backward || step-forward > 25) throw Error("Check the training excerpt against cnn_cats_dogs.py.");
+const excerpt = lines.slice(forward,step+1);
 const indent = Math.min(...excerpt.filter(line => line.trim()).map(line => line.search(/\S/)));
-const trainingStep = excerpt.map(line => line.slice(indent)).join("\n");
+const training = excerpt.map((line,i) => ({
+  code: line.slice(indent),
+  label: i === 0 ? "Score both classes" : line.includes("cross_entropy(") ? "Measure error" : i === excerpt.length-1 ? "Update weights" : "",
+}));
+if (!training.some(line => line.label === "Measure error")) throw Error("Missing cross-entropy line in the training excerpt.");
 const fmt = (n: number) => n.toLocaleString("en-GB");
-const [scratch, resnet] = models;
+const [scratch,resnet] = models;
 const first = camCases[0];
-const error = mistakeCases[1];
 const head = stages.resnet.at(-1)!;
-const features = (head.parameters - run.classes.length) / run.classes.length;
+const features = (head.parameters-run.classes.length)/run.classes.length;
 const partitions = [
-  ["Train", run.split.train, "Change the weights."],
-  ["Validate", run.split.val, "Keep the best checkpoint."],
-  ["Test", run.split.test, "Count the final answers."],
+  ["Train",run.split.train,"Change the weights."],
+  ["Validate",run.split.val,"Keep the best checkpoint."],
+  ["Test",run.split.test,"Count the final answers."],
 ] as const;
-const whole = Math.floor(run.gapPoints);
-if (6 * (run.netGain * 100 - whole * run.split.test) !== run.split.test) throw Error("Review the exact fraction on slide 2.");
-const exactGap = `${whole}⅙`;
 const side = run.cam.side;
 ---
-<Base title="Cats and dogs in 16 slides" description="Follow one test crop through a PyTorch experiment. Compare both models and inspect the saved Grad-CAM maps." route="/talk/">
+<Base title="Cats and dogs in 16 slides" description="Follow one test crop through a PyTorch experiment. Compare the published counts and inspect the saved Grad-CAM maps." route="/talk/">
   <div class="talk" data-talk role="region" aria-label="Cats and dogs presentation" tabindex="-1">
-    <h1 class="talk-sr">Cats and dogs in 16 slides</h1>
-    <TalkControls />
+    <h1 class="talk-sr">Cats and dogs in 16 slides</h1><TalkControls/>
     <div class="talk-stack">
       <Slide slide={slides[0]} kind="cover" photo={5}>
-        <div class="cover-copy"><p class="cover-lead">A scratch CNN and ResNet18 took the same test in PyTorch.</p>
-          <p>Follow one dog from its input pixels to its Grad-CAM map.</p>
+        <div class="cover-copy"><p class="cover-lead">A convolutional neural network trained from scratch (SimpleCNN) and ResNet18 took the same test.</p>
+          <p>Follow one dog from its input pixels to its Grad-CAM map in PyTorch.</p>
           <p class="by-author">Prashansa Tuladhar</p>
           <div class="cover-links"><a href="/paper/">Read the paper</a><a href={links.repo}>Project code</a></div>
         </div>
-        <div class="cover-object"><Plate id={5} variant="input-1" label="Fig. 5 · Test crop, column 1" alt="The first test crop shows a dog." /><p>Folder label <strong>{first.actual}</strong></p></div>
+        <div class="cover-object"><Plate id={5} variant="input-1" label="Fig. 5 · Test crop, column 1" alt="The opening test crop shows a dog."/><p>Folder label <strong>{first.actual}</strong></p></div>
       </Slide>
 
       <Slide slide={slides[1]}>
-        <div class="deck-grid four verdict">
-          {models.map(m => <div class:list={["deck-card", m.id]}><b class="value">{m.correct}</b><h3>{m.name}</h3><p>Correct out of {m.total}.</p></div>)}
-          <div class="deck-card inspect"><b class="value">{run.netGain}</b><h3>More right</h3><p>Net gain on this test.</p></div>
-          <div class="deck-card"><b class="value" aria-label={`${whole} and one sixth`}>{exactGap}</b><h3>Percentage points</h3><p>Exact accuracy gap.</p></div>
+        <div class="comparison-bars">
+          {models.map(m => <div class:list={["comparison-row",m.id]}>
+            <div class="comparison-label"><h3>{m.name}</h3><p><b>{m.correct}/{m.total}</b> correct · {m.percent.toFixed(1)}%</p></div>
+            <svg viewBox={`0 0 ${m.total} 24`} preserveAspectRatio="none" role="img" aria-label={`${m.correct} of ${m.total} answers correct`}>
+              <rect width={m.total} height="24" fill="#e1e5e7"/><rect class="accuracy-fill" width={m.correct} height="24"/>
+            </svg>
+          </div>)}
         </div>
-        <div class="verdict-bars">
-          {models.map(m => <div class={m.id}><strong>{m.name}</strong>
-            <svg viewBox={`0 0 ${m.total} 18`} preserveAspectRatio="none" role="img" aria-label={`${m.correct} correct out of ${m.total}`}>
-              <rect width={m.total} height="18" fill="#e1e5e7"/><rect class="accuracy-fill" width={m.correct} height="18"/>
-            </svg><b>{m.percent.toFixed(1)}%</b></div>)}
-        </div>
-        <p class="slide-band">One split, one seed. Validation selected each model’s checkpoint.</p>
+        <p class="slide-band"><strong>One split, one seed.</strong> Both models took the same test with weights chosen on validation.</p>
       </Slide>
 
       <Slide slide={slides[2]} photo={5}>
         <div class="deck-grid guided">
-          <Plate id={5} variant="input-1" label="Fig. 5 · Column 1 · Folder label Dog" alt="The centre crop evaluated by both models." />
+          <Plate id={5} variant="input-1" label="Fig. 5 · Column 1 · Folder label Dog" alt="The centre crop evaluated by both models."/>
           <div class="deck-card"><p class="slide-label">Evaluation path</p>
             <ol class="read-list">
-              <li><strong>Make a square.</strong> Resize to {run.decodedSide} × {run.decodedSide}. This can change the animal’s shape.</li>
-              <li><strong>Keep the centre.</strong> Take {run.imgSize} × {run.imgSize} pixels.</li>
-              <li><strong>Scale each channel.</strong> Use the fixed ImageNet mean and standard deviation.</li>
-            </ol>
-            <p class="rule-note">{fmt(run.imgSize ** 2)} pixels · Three colour values per pixel</p>
+              <li><strong>Resize the photo</strong> to a {run.decodedSide} × {run.decodedSide} square. This can stretch the animal.</li>
+              <li><strong>Take the middle</strong> {run.imgSize} × {run.imgSize} pixels.</li>
+              <li><strong>Scale the colour values</strong> to 0 through 1, then normalise each channel using the ImageNet mean and standard deviation.</li>
+            </ol><p class="rule-note">{fmt(run.imgSize**2)} pixels · Three colour values per pixel</p>
           </div>
         </div>
       </Slide>
 
       <Slide slide={slides[3]} photo={1}>
         <div class="deck-grid three">
-          {partitions.map(([name, n, use], i) => <div class:list={["deck-card", {inspect: i === 1}]}><span class="disc">{i + 1}</span><h3>{name}</h3><b class="value">{fmt(n)}</b><p>{use}</p></div>)}
+          {partitions.map(([name,n,use],i) => <div class:list={["deck-card",{inspect:i===1}]}><span class="disc">{i+1}</span><h3>{name}</h3><b class="value">{fmt(n)}</b><p>{use}</p></div>)}
         </div>
-        <div class="training-example"><Plate id={1} variant="tile-1" label="Fig. 1 · Dog" alt="First labelled training view of a dog." />
-          <p><strong>Training views could change.</strong><br />A crop, flip, turn or colour change gave the model another view of a labelled photo.</p></div>
+        <div class="training-example"><Plate id={1} variant="tile-1" label="Fig. 1 · Dog" alt="First labelled training view of a dog."/>
+          <p><strong>Training views could change.</strong><br/>A crop, flip, turn or colour change gave the model another view of a labelled photo.</p></div>
       </Slide>
 
-      <Slide slide={slides[4]}><Blocks /></Slide>
+      <Slide slide={slides[4]}><Blocks/></Slide>
 
       <Slide slide={slides[5]}>
         <div class="deck-grid two">
           <div class="deck-card dark-panel"><p class="slide-label">Pretrained backbone</p><b class="value">{fmt(run.backboneParameters)}</b><h3>Parameters for finding features</h3>
-            <svg class="residual" viewBox="0 0 454 135" role="img" aria-label="The input flows through convolutions and a shortcut. The block adds the two outputs.">
+            <svg class="residual" viewBox="0 0 454 135" role="img" aria-label="A block adds its convolution output to the shortcut.">
               <path d="M40 78H125 M75 78V25H371V78 M294 78H405" fill="none" stroke="#ffce80" stroke-width="3"/>
               <rect x="125" y="54" width="169" height="48" fill="#43515c"/><circle cx="371" cy="78" r="15" fill="#ffce80"/>
               <g fill="white" font-size="19"><text x="0" y="113">Input</text><text x="147" y="85">Convolutions</text><text x="176" y="19">Shortcut</text><text x="390" y="113">Output</text></g>
               <text x="371" y="85" text-anchor="middle" fill="#1f2a33" font-size="24">+</text>
             </svg>
           </div>
-          <div class="deck-card inspect"><p class="slide-label">New output layer</p><b class="value">{fmt(head.parameters)}</b><h3>Parameters for scoring the classes</h3><p>The head reads {features} features. It gives one score for Cat and one for Dog.</p></div>
-        </div><p class="slide-band">Both parts learned from the project photos. ImageNet already includes animal categories.</p>
+          <div class="deck-card inspect"><p class="slide-label">New output layer</p><b class="value">{fmt(head.parameters)}</b><h3>Parameters for scoring the classes</h3><p>The head reads {features} features and gives one raw score per class.</p></div>
+        </div><p class="slide-band">Training on the pet photos updated both parts. ImageNet already includes animal categories.</p>
       </Slide>
 
       <Slide slide={slides[6]}>
-        <div class="deck-grid chart-layout">
-          <div class="deck-card dark-panel"><p class="slide-label">PyTorch · Published training step</p><pre><code>{trainingStep}</code></pre><a href={links.script}>Read the training script</a></div>
-          <ol class="read-list"><li><strong>Predict.</strong> Give each photo two class scores.</li><li><strong>Measure the loss.</strong> Compare scores with folder labels.</li><li><strong>Update.</strong> Compute the gradients. Take one optimiser step.</li></ol>
-        </div><p class="slide-band">{run.optimizer} updates the weights. {run.loss} measures the loss.</p>
+        <div class="training-code dark-panel"><p class="slide-label">PyTorch · Training step</p>
+          <div class="code-lines">{training.map(line => <div><code>{line.code}</code>{line.label && <strong>{line.label}</strong>}</div>)}</div>
+          <a href={links.script}>Read the training script</a>
+        </div>
       </Slide>
 
       <Slide slide={slides[7]}>
-        <div class="deck-grid two plots">
-          <Plate id={2} variant="loss" label="Fig. 2a · Loss by epoch" alt="Scratch validation loss rises at epoch two. Later values generally fall." />
-          <Plate id={2} variant="accuracy" label="Fig. 2b · Accuracy by epoch" alt="Scratch validation accuracy falls at epoch two and later recovers." />
-        </div>
-        <p class="slide-band"><strong>Dashed lines show training. Solid lines show validation.</strong><br />Blue, scratch CNN ({scratch.epochs} epochs). Ochre, ResNet18 ({resnet.epochs} epochs). The chosen epoch was not saved.</p>
+        <AccuracyPlot/>
+        <div slot="notes" class="note-loss"><Plate id={2} variant="loss" label="Fig. 2 · Loss by epoch" alt="Scratch validation loss rises at epoch two while validation accuracy falls."/></div>
       </Slide>
 
       <Slide slide={slides[8]}>
-        <div class="deck-grid two field-pair"><AnswerField model="scratch" /><AnswerField model="resnet" /></div>
-        <p class="slide-band">Each mark represents one answer. Circles are right. Brick crosses are wrong. Each model’s answers are grouped by outcome.</p>
+        <div class="deck-grid two field-pair"><AnswerField model="scratch"/><AnswerField model="resnet"/></div>
+        <p class="slide-band">Each mark represents one answer. Brick crosses show errors. Circles show correct answers. Positions group outcomes within each model.</p>
       </Slide>
 
       <Slide slide={slides[9]}>
-        <p class="slide-label">Fig. 3 · Read across each actual class to find the predictions</p>
-        <div class="deck-grid two matrices"><MatrixTable model="scratch" /><MatrixTable model="resnet" /></div>
-        <p class="slide-band">Of <strong>{scratch.actual[1]} dogs</strong>, the scratch CNN called <strong>{scratch.matrix[1][0]}</strong> cats. ResNet18 called <strong>{resnet.matrix[1][0]}</strong> cats.</p>
+        <p class="slide-label">Fig. 3 · Out of {scratch.actual[1]} photos labelled Dog</p>
+        <div class="comparison-bars dog-bars">
+          {models.map(m => <div class:list={["comparison-row",m.id]}>
+            <div class="comparison-label"><h3>{m.name}</h3><p>Labelled <b>{m.matrix[1][0]}</b> as Cat</p></div>
+            <svg viewBox={`0 0 ${m.actual[1]} 20`} preserveAspectRatio="none" role="img" aria-label={`${m.name} labelled ${m.matrix[1][0]} of ${m.actual[1]} Dog photos as Cat`}>
+              <rect width={m.actual[1]} height="20" fill="#e1e5e7"/><rect class="accuracy-fill" width={m.matrix[1][0]} height="20"/>
+            </svg>
+          </div>)}
+        </div>
+        <p class="slide-band">Actual means the label on the folder. Both bars use the same denominator.</p>
+        <div slot="notes" class="note-matrices"><MatrixTable model="scratch"/><MatrixTable model="resnet"/></div>
       </Slide>
 
-      <Slide slide={slides[10]} photo={4}>
-        <div class="deck-grid guided mistake-plate">
-          <Plate id={4} variant={`tile-${error.column}`} label={`Fig. 4 · Tile ${error.column} · Full resized view`} alt="A cat stands among leaves in the second error tile." />
-          <div class="deck-card inspect"><p class="slide-label">Folder label {error.actual} · Predicted {error.predicted}</p>
-            <b class="value">{error.score}%</b><h3>Rounded Dog score</h3>
-            <p>The first two errors in the strip both round to this value. The script ranks errors before rounding.</p>
-            <p class="rule-note">The model saw the centre crop of this square.</p>
-          </div>
-        </div>
-        <p class="slide-band">Rounded test accuracy selected ResNet18 for this gallery.</p>
+      <Slide slide={slides[10]} photo={4}><ErrorCrop/>
+        <p slot="notes">For the published figures, the script chose ResNet18 because it had the higher rounded test accuracy.</p>
       </Slide>
 
       <Slide slide={slides[11]} photo={5}>
-        <ol class="deck-grid four steps cam-steps">
-          <li class="deck-card"><h3>1. Select</h3><p>Take the predicted class score before softmax.</p>
-            <div class="step-art score-art"><strong>{first.predicted}</strong><span>Selected logit</span></div>
-          </li>
-          <li class="deck-card"><h3>2. Trace</h3><p>Find the gradient at each location in <code>{run.cam.layer}</code>.</p>
-            <svg class="step-art" viewBox="0 0 150 120" role="img" aria-label="Schematic. Each cell in one channel has a derivative of the class score.">
-              {Array.from({length: side ** 2}, (_, i) => {
-                const x = 23 + i % side * 35;
-                const y = 7 + Math.floor(i / side) * 35;
-                return <g><rect x={x} y={y} width="33" height="33" fill="#dae1e3"/><text x={x + 16.5} y={y + 24} text-anchor="middle" font-size="23" fill="#455462">∂</text></g>;
-              })}
-            </svg>
-          </li>
-          <li class="deck-card inspect"><h3>3. Weight</h3><p>Average each channel’s gradients. Multiply its map by that weight.</p>
-            <svg class="step-art" viewBox="0 0 150 120" role="img" aria-label="Schematic of feature maps. Each channel gets one weight.">
-              {[0,1,2].map(i => <g transform={`translate(${10 + 13 * i} ${16 + 15 * i})`}>
-                <path d="M0 28 58 0 102 20 44 48Z" fill={["#657381","#9ca9b0","#f5d296"][i]} stroke="#455462" stroke-width="2"/>
-                <path d="M19 19 63 39 M38 10 82 30 M15 35 73 7 M29 41 87 13" stroke="#455462" fill="none"/>
-              </g>)}
-            </svg>
-          </li>
-          <li class="deck-card"><h3>4. Combine</h3><p>Add the maps. Keep positive values and resize.</p>
-            <Plate id={5} variant="overlay-1" label="Fig. 5 · Result" alt="The saved overlay for the Cat score on the first dog." />
-          </li>
-        </ol><p class="slide-band">For this dog, the map traces the <strong>{first.predicted} score</strong>. The middle drawings show the operations.</p>
+        <p class="slide-label">Back to the dog that ResNet18 called Cat</p>
+        <div class="cam-path">
+          <Plate id={5} variant="input-1" label="Fig. 5 · Input crop" alt="The opening dog crop."/>
+          <div class="cam-operation"><h3>Trace the raw Cat score</h3>
+            <p>For each channel in <code>{run.cam.layer}</code>, calculate how sensitive the score is to a small change at each of its {side**2} positions.</p>
+            <h3>Weight the maps</h3><p>Average each channel’s gradients. Multiply its map by that weight.</p>
+          </div>
+          <Plate id={5} variant="overlay-1" label="Fig. 5 · Saved overlay" alt="The enlarged Cat map is warmest to the right of the dog."/>
+        </div>
+        <p class="slide-band">Add the weighted maps, keep positive values and enlarge the result to fit the crop.</p>
       </Slide>
 
       <Slide slide={slides[12]} photo={5}>
         <div class="deck-grid three gallery">
-          <Plate id={5} variant="input-1" grid label={`Fig. 5 · Crop with ${side} × ${side} grid`} alt="Dog crop with the nine spatial regions of the map marked." />
-          <Plate id={5} variant="overlay-1" label="Fig. 5 · Saved Cat overlay" alt={first.observation} />
-          <div class="deck-card inspect"><p class="slide-label">Actual {first.actual} · Predicted {first.predicted}</p><b class="value">{first.score}%</b><h3>Rounded Cat score</h3><p>The warmest region lies on the background to the right.</p></div>
-        </div><p class="slide-band">The overlay enlarges just {side ** 2} locations. The saved example gives one model’s answer.</p>
+          <Plate id={5} variant="input-1" grid label={`Fig. 5 · Crop with ${side} × ${side} grid`} alt="Dog crop with the nine spatial regions marked."/>
+          <Plate id={5} variant="overlay-1" label="Fig. 5 · Saved Cat overlay" alt={first.observation}/>
+          <div class="deck-card inspect"><p class="slide-label">Folder label {first.actual} · Predicted {first.predicted}</p><b class="value">{first.score}%</b><h3>Rounded Cat probability</h3><p>The warmest region lies on the background to the right.</p></div>
+        </div><p class="slide-band">Grad-CAM uses the raw Cat score before softmax converts the two raw scores to probabilities.</p>
       </Slide>
 
       <Slide slide={slides[13]} photo={5}>
-        <div class="deck-grid two">{camCases.slice(0, 2).map(c => <div class="case">
-          <p class="slide-label">Column {c.column} · Actual {c.actual}</p><h3>Called {c.predicted}, {c.score}% rounded</h3>
-          <div class="pair"><Plate id={5} variant={`input-${c.column}`} label="Input crop" alt={`Evaluated crop of a ${c.actual.toLowerCase()}.`} /><Plate id={5} variant={`overlay-${c.column}`} label="Saved Cat overlay" alt={`ResNet18 overlay for the Cat logit in column ${c.column}.`} /></div>
-        </div>)}</div>
-        <p class="slide-band">These crops are neighbours in test order. Each map uses its own colour scale.</p>
+        <div class="deck-grid two">{camCases.slice(0,2).map(c => <div class="case">
+          <p class="slide-label">Column {c.column} · Folder label {c.actual}</p><h3>Predicted {c.predicted}, {c.score}% rounded</h3>
+          <div class="pair"><Plate id={5} variant={`input-${c.column}`} label="Input crop" alt={`Evaluated crop with folder label ${c.actual}.`}/><Plate id={5} variant={`overlay-${c.column}`} label="Saved Cat overlay" alt={`ResNet18 overlay for the raw Cat score in column ${c.column}.`}/></div>
+        </div>)}</div><p class="slide-band">These crops are neighbours in test order. Each map uses its own colour scale.</p>
       </Slide>
 
       <Slide slide={slides[14]}>
@@ -192,15 +171,16 @@ const side = run.cam.side;
           <div class="deck-card inspect"><b class="value">{run.split.test}</b><h3>Same test photos</h3><p>ResNet18 got {run.netGain} more right in total.</p></div>
           <div class="deck-card"><b class="value">{scratch.epochs} / {resnet.epochs}</b><h3>Training epochs</h3><p>Scratch CNN first, ResNet18 second. Size, starting weights and learning rates also differed.</p></div>
           <div class="deck-card"><b class="value">1</b><h3>Split and seed</h3><p>A different set of photos or a different shuffle could change the gap.</p></div>
-        </div><p class="slide-band">Validation chose each checkpoint. Rounded test accuracy chose the gallery model.</p>
+        </div><p class="slide-band">Validation selected each model’s weights. Rounded test accuracy selected the model for the published galleries.</p>
       </Slide>
 
       <Slide slide={slides[15]} kind="close">
-        <ol class="deck-grid three steps next-steps">
-          <li><span class="disc">1</span><h3>Audit the photos</h3><p>Check the labels. Group related photos before the split.</p><a href="/paper/#limitations">Inspect the limits</a></li>
-          <li><span class="disc">2</span><h3>Match the training</h3><p>Compare ResNet18 with and without ImageNet weights. Choose the gallery model on validation.</p><a href="/lab/#shape-walk">Explore the models</a></li>
-          <li><span class="disc">3</span><h3>Save the evidence</h3><p>Repeat across seeds. Save split paths, settings and both models’ scores for each photo.</p><a href={links.colab}>Open in Colab</a></li>
-        </ol><a class="closing-link" href="/paper/#reproduce">Read the guide to repeating the experiment →</a>
+        <div class="matched-runs"><p>Use the same architecture, split and training settings for both runs.</p>
+          <div class="matched-row"><strong>ResNet18</strong><span>ImageNet starting weights</span></div>
+          <div class="matched-row"><strong>ResNet18</strong><span>Random starting weights</span></div>
+          <p>Repeat the pair with several seeds. Save both predictions for each test photo.</p>
+        </div>
+        <a class="closing-link" href="/paper/#reproduce">Read the guide to repeating the experiment →</a>
       </Slide>
     </div>
   </div>

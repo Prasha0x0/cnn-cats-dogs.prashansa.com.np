@@ -17,12 +17,12 @@ const { id, plate, title, goal, challenge } = Astro.props;
   <div class="lab-bench">
     <div class="lab-view"><slot name="visual" /></div>
     <div class="lab-panel">
-      <p class="lab-challenge"><strong>Try this</strong>{challenge}</p>
+      <p class="lab-challenge"><strong>Try this</strong><span data-challenge>{challenge}</span></p>
       <slot />
       <p role="status" aria-atomic="true" class="lab-status"></p>
+      <details class="lab-ml"><summary>For ML students</summary><slot name="note" /></details>
+      {Astro.slots.has('credit') && <footer class="lab-credit"><slot name="credit" /></footer>}
     </div>
   </div>
   <slot name="strip" />
-  <details class="lab-ml"><summary>For ML students</summary><slot name="note" /></details>
-  <footer class="lab-credit"><slot name="credit" /></footer>
 </section>

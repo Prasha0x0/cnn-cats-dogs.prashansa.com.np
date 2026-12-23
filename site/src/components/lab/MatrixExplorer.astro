@@ -1,17 +1,19 @@
 ---
 import Stage from './Stage.astro';
 import { classes, models, figureMeta } from '../../data/run';
-const dog = models[0].perClass[1];
+const dog=models[0].perClass[1];
 ---
-<Stage id="matrix" plate="Plate 04 / Test set" title="Sort the answers" goal="Regroup the test answers to see which mistakes count towards each measure." challenge="Pick Dog recall, then Dog precision. Which mistakes stay with the correct dogs?">
+<Stage id="matrix" plate="Plate 04 / Test set" title="Sort the answers" goal="Regroup the same test answers to see what counts towards recall and precision." challenge="Pick Dog recall, then Dog precision. Watch the correct dogs and read who joins them.">
   <div slot="visual">
+    <p>Actual means the label on the folder.</p>
     <div data-interactive>
       <label>Group dots by<select data-group><option>Actual class</option><option>Predicted class</option><option>Right or wrong</option></select></label>
       <p class="lab-dot-key"><span>■ Correct</span><span>◆ Wrong</span></p>
+      <p class="denominator" data-reading></p>
       <div class="answer-field" data-dots role="img" aria-label="Test answers grouped by actual class"><b></b><b></b></div>
     </div>
     <p class="lab-caption">Each dot is one answer. Dot positions carry no photo identity.</p>
-    <div data-static>{models.map(m => <table><caption>{m.name}</caption><thead><tr><th>Actual</th>{classes.map(c => <th>Predicted {c}</th>)}</tr></thead><tbody>{m.matrix.map((row,i) => <tr><th scope="row">{classes[i]}</th>{row.map(n => <td>{n}</td>)}</tr>)}</tbody></table>)}</div>
+    <div data-static>{models.map(m => <table><caption>{m.id==='scratch'?'SimpleCNN':m.name}</caption><thead><tr><th>Actual</th>{classes.map(c => <th>Predicted {c}</th>)}</tr></thead><tbody>{m.matrix.map((row,i) => <tr><th scope="row">{classes[i]}</th>{row.map(n => <td>{n}</td>)}</tr>)}</tbody></table>)}</div>
   </div>
   <div data-interactive>
     <label>Model<select data-model>{models.map(m => <option data-counts={JSON.stringify(m.matrix)}>{m.name}</option>)}</select></label>
@@ -21,8 +23,8 @@ const dog = models[0].perClass[1];
     <table><caption>Pick a measure to see its dots</caption><thead><tr><th>Class</th><th>Recall</th><th>Precision</th></tr></thead>
       <tbody>{classes.map((c,i) => <tr><th scope="row">{c}</th>{['recall','precision'].map(metric => <td><button data-class={i} data-metric={metric}></button></td>)}</tr>)}</tbody>
     </table>
-    <p data-reading></p><div class="lab-buttons"><button data-all>Show all dots</button><button data-reset>Reset</button></div>
+    <div class="lab-buttons"><button data-all>Show all dots</button><button data-reset>Reset</button></div>
   </div>
   <p slot="note">The scratch CNN called {dog.predicted} photos Dog. Of those, {dog.hits} had the folder label Dog. Dog precision is {dog.hits}/{dog.predicted}. The set contains {dog.actual} dogs, so Dog recall is {dog.hits}/{dog.actual}. These counts cover one split, one seed. They cannot tell us which photos both models got right.</p>
-  <p slot="credit">Fig. 3. Both models saw the same {models[0].total} test photos. Each original panel uses its own blue scale. <a href={figureMeta[3].original}>Open the original figure</a>.</p>
+  <p slot="credit">Fig. 3. Both models saw the same {models[0].total} test photos in the published run. Each original panel uses its own blue scale. <a href={figureMeta[3].original}>Open the original figure</a>.</p>
 </Stage>

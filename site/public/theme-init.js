@@ -1,5 +1,6 @@
 (() => {
   const root = document.documentElement;
+  root.classList.add('js');
   let choice;
   let paused = false;
   try {

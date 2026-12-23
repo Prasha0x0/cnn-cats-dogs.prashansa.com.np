@@ -6,6 +6,7 @@
   --j-ground: #10151c;
   --j-display: "Newsreader Variable", "Newsreader", Georgia, serif;
   --j-margin: clamp(24px, 5.8vw, 112px);
+  --j-hero-edge: calc(var(--j-rug-bottom, calc(50svh - 24px)) + 24px);
   position: relative;
   isolation: isolate;
   clip-path: inset(0);
@@ -14,8 +15,6 @@
   color-scheme: dark;
   font-family: "Manrope Variable", Manrope, sans-serif;
 }
-/* The sheet itself masks the fixed world as it rises. Keep the drawing buffer
-   mounted at its full size when the loop sleeps behind the sheet. */
 .j-journey[data-script] { clip-path: none; }
 .j-journey *, .j-journey *::before, .j-journey *::after { box-sizing: border-box; }
 .j-journey [hidden] { display: none !important; }
@@ -76,6 +75,9 @@
 }
 .j-poster { display: block; }
 .j-poster img { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* With scripts off, the last section illustrates the saved map. */
+.j-journey:not([data-script]) #look [data-poster="photo"] { display: none; }
+.j-journey:not([data-script]) #look [data-poster="relief"][hidden] { display: block !important; }
 
 .j-act { position: relative; margin: 0; padding: 0; scroll-margin-top: 0; }
 .j-pin {
@@ -146,7 +148,7 @@
   cursor: pointer;
 }
 .j-actions a:first-child { background: #f6dbac; color: #251e15; border-color: #f6dbac; }
-.j-journey :is(a,button,input):focus-visible { outline: 3px solid #b3e5f0; outline-offset: 3px; }
+.j-journey :is(a,button,input,summary):focus-visible { outline: 3px solid #b3e5f0; outline-offset: 3px; }
 .j-actions a:hover, .j-controls button:hover, .j-next:hover { border-color: var(--j-lamp); text-decoration: underline; }
 .j-controls {
   display: grid;
@@ -161,7 +163,8 @@
 .j-controls label { font-size: .8125rem; color: var(--j-ink); }
 .j-controls input { width: 100%; min-width: 0; height: 44px; margin: 0; accent-color: var(--j-lamp); }
 
-.j-journey[data-script] .j-block-intro { display: none; }
+.j-journey[data-script] :is(.j-block-intro,.j-no-script-line) { display: none; }
+.j-no-script-line { display: block; }
 .j-progress { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 5px; margin: 10px 0; }
 .j-progress button {
   min-height: 44px;
@@ -188,18 +191,24 @@
 .j-count [data-term] { display: inline-block; white-space: nowrap; }
 .j-count [data-current] > :last-child { color: #ffdfa7; font-weight: 750; }
 .j-equals { padding-inline: .25em; }
+.j-method { color: var(--j-muted); }
+.j-method summary { min-height: 44px; padding-block: 10px; cursor: pointer; font-size: .875rem; }
+.j-method p { font-size: .9375rem; }
 
-.j-results { padding: 0; margin: 1rem 0; border-block: 3px double var(--j-edge); }
-.j-results div {
-  display: grid;
-  grid-template-columns: minmax(0,1fr) auto;
-  align-items: baseline;
-  gap: 12px;
-  padding: 8px 0;
+.j-results {
+  width: 100%;
+  margin: 1rem 0;
+  border-collapse: collapse;
+  border-block: 3px double var(--j-edge);
+  color: var(--j-ink);
+  background: transparent;
 }
-.j-results div + div { border-top: 1px solid #585950; }
-.j-results dd { margin: 0; }
-.j-results dd strong {
+.j-results :is(th,td) { padding: 8px 0; border: 0; text-align: left; background: transparent; }
+.j-results thead th { font-size: .8125rem; font-weight: 650; color: var(--j-muted); }
+.j-results tbody tr { border-top: 1px solid #585950; }
+.j-results tbody th { font-weight: 550; }
+.j-results :is(th,td):last-child { text-align: right; }
+.j-results td strong {
   font-family: var(--j-display);
   font-size: 2.4rem;
   font-weight: 420;
@@ -255,10 +264,17 @@
     align-items: center;
     padding: 50svh max(20px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));
   }
+  #start .j-pin { align-items: start; padding-top: calc(var(--j-hero-edge) + 16px); }
+  #start .j-copy h1 { margin-top: 8px; }
   .j-copy { width: 100%; max-width: 34rem; margin-inline: auto; }
   .j-scrim {
     background: linear-gradient(to bottom, transparent 44%, rgb(16 21 28 / .05) 48%,
       rgb(16 21 28 / .36) 51%, rgb(16 21 28 / .88) 55%, #10151cf7 60%, #10151c 70%);
+  }
+  .j-journey:has(#start[data-current-act]) .j-scrim {
+    background: linear-gradient(to bottom, transparent calc(var(--j-hero-edge) - 64px),
+      #10151c18 calc(var(--j-hero-edge) - 40px), #10151c85 calc(var(--j-hero-edge) - 18px),
+      var(--j-ground) var(--j-hero-edge));
   }
   .j-copy h1 { font-size: clamp(3.2rem,12vw,4.7rem); }
   .j-copy h2 { font-size: clamp(1.9rem,7.5vw,2.6rem); }
@@ -269,7 +285,7 @@
   .j-actions { margin: 10px 0 8px; }
   .j-controls {
     position: absolute;
-    inset: auto max(20px,env(safe-area-inset-right)) calc(100% - 50svh) max(20px,env(safe-area-inset-left));
+    inset: auto max(20px,env(safe-area-inset-right)) calc(100% - var(--j-hero-edge)) max(20px,env(safe-area-inset-left));
     max-width: 34rem;
     margin: 0 auto;
     padding: 0 0 0 10px;
@@ -284,13 +300,15 @@
   .j-count { margin: 7px 0; padding: 5px 0; border-block-width: 1px; }
   .j-count p { margin: 2px 0 0; font-size: .78rem; line-height: 1.35; }
   .j-results { margin: 8px 0; }
-  .j-results div { padding: 5px 0; }
+  .j-results :is(th,td) { padding-block: 5px; }
 }
 @media (max-width: 719px) and (max-height: 700px) {
   .j-copy h2 { margin-block: .16em; font-size: 1.84rem; }
   .j-copy .j-lead { font-size: 1rem; }
   .j-copy :is(.j-note,.j-credit) { font-size: .8125rem; }
   .j-count { margin: 4px 0; }
+  #blocks .j-pin { padding-top: 48svh; }
+  #blocks [data-filter-intro] { line-height: 1.3; margin-bottom: 2px; }
 }
 @media (min-width: 720px) and (max-height: 580px) {
   .j-pin { padding-block: calc(var(--header, 60px) + 12px) 18px; }
