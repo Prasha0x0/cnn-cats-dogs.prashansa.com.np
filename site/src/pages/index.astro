@@ -21,14 +21,14 @@ const jobs = [
     <header id="result" class="story-hero">
       <p class="story-label">Cats and dogs · The experiment</p>
       <h1>451 vs 566 right out of 600</h1>
-      <p class="story-lead">Two models saw the same test photos. The scratch CNN got 451 right. ResNet18 got 566 right after it learned from ImageNet and then from the project photos.</p>
+      <p class="story-lead">Both models took the same 600-photo test. The first model learned its image filters from scratch. This convolutional neural network (CNN) got 451 answers right. ResNet18 got 566 right. It started with weights, the numbers it had learned from ImageNet, a labelled image collection. It then trained on the same project photos as the scratch CNN.</p>
       <div class="story-chart run-card"><ModelBars unit="count" /></div>
       <nav class="story-actions" aria-label="Choose a reading path">
         <a class="story-primary" href="/#one-photo">Follow one photo</a>
         <a href="/paper/#results">Show me the details</a>
       </nav>
       <AudienceNote>
-        <p>The scratch convolutional neural network (CNN) is called <code>SimpleCNN</code> in the script. The two test accuracies round to 75.2% and 94.3%. The counts give an exact gap of 19⅙ percentage points. <a href="/paper/#results">Check the arithmetic.</a></p>
+        <p>The script calls the scratch CNN <code>SimpleCNN</code>. The two test accuracies round to 75.2% and 94.3%. The counts give an exact gap of 19⅙ percentage points. <a href="/paper/#results">Check the arithmetic.</a></p>
       </AudienceNote>
     </header>
 
@@ -60,7 +60,7 @@ const jobs = [
         <dl class="story-jobs">
           {jobs.map(([role, value, purpose]) => <div><dt>{role}</dt><dd><strong>{value}</strong><span>{purpose}</span></dd></div>)}
         </dl>
-        <Figure id={1} caption="The first 16 views from a shuffled training batch. A crop can move an animal out of the center. A rotation can leave black corners." />
+        <Figure id={1} caption="The first 16 views from a shuffled training batch. A crop can move an animal out of the centre. A rotation can leave black corners." />
         <AudienceNote>
           <p>The script selected 2,000 candidates per class before it decoded the RGB images. It skipped zero of those 4,000 files. It used seed 42 and shuffled by file. It did not stratify by class, group related photos, check duplicates or save a split manifest. Related photos could land in different sets.</p>
           <p>The third tile in the top row looks dog-like. The folder supplies this label, Cat. Checking the original would help resolve it. <a href="/paper/#data">Inspect the split and transforms.</a></p>
@@ -74,12 +74,12 @@ const jobs = [
           <Figure id={5} variant="input-1" />
           <figure class="story-edge">
             <Image src={edgeExample} alt="Edge response for the first dog crop. Bright pixels mark local changes in brightness." format="png" loading="lazy" />
-            <figcaption><strong>Example filter.</strong> The filter works on a grayscale copy. The output shows the size of the response, clipped to the display range. Fig. 5, column 1. <a href={links.dataset}>Photos from Microsoft Cats and Dogs, via Kaggle</a>. <a href="/originals/grad_cam.png">Open original figure</a>.</figcaption>
+            <figcaption><strong>Example filter.</strong> The filter works on a greyscale copy. The output shows the size of the response, clipped to the display range. Fig. 5, column 1. <a href={links.dataset}>Photos from Microsoft Cats and Dogs, via Kaggle</a>. <a href="/originals/grad_cam.png">Open original figure</a>.</figcaption>
           </figure>
         </div>
         <a class="story-step" href="/lab/#convolution">Apply a filter to a photo</a>
         <AudienceNote>
-          <p>At each position, multiply each pixel in a 3 × 3 patch by its matching weight and add the products. This example uses 8 in the center and −1 around it. An even patch gives zero. During training the CNN learns its own weights. <a href="/paper/#methods">See the convolution blocks.</a></p>
+          <p>At each position, multiply each pixel in a 3 × 3 patch by its matching weight and add the products. This example uses 8 in the centre and −1 around it. An even patch gives zero. During training the CNN learns its own weights. <a href="/paper/#methods">See the convolution blocks.</a></p>
         </AudienceNote>
       </section>
 
@@ -88,7 +88,7 @@ const jobs = [
         <p>The scratch CNN started with new weights. ResNet18 started with features learned on ImageNet. Both models updated their weights on the training photos.</p>
         <div class="story-pair story-networks">
           <div><h3>Scratch CNN</h3><ol><li>RGB crop</li><li>Four blocks find patterns and shrink the maps</li><li>Average each map</li><li>Cat and Dog scores</li></ol></div>
-          <div><h3>ResNet18</h3><ol><li>Same RGB crop</li><li>Residual blocks add a shortcut to each block’s output before its final activation</li><li>Average each map</li><li>Cat and Dog scores</li></ol></div>
+          <div><h3>ResNet18</h3><ol><li>Same RGB crop</li><li>Each block sends its input along two paths. It adds the two results, then replaces negative values with zero.</li><li>Average each map</li><li>Cat and Dog scores</li></ol></div>
         </div>
         <AudienceNote>
           <p>The scratch CNN has 1,174,690 trainable parameters. ResNet18 has 11,177,538. Only its final layer started fresh. ImageNet includes animal categories. <a href="/lab/#shape-walk">Follow the tensor shapes</a> or <a href="/paper/#methods">inspect the parameter counts</a>.</p>
@@ -126,7 +126,7 @@ const jobs = [
         </div>
         <a class="story-step" href="/lab/#grad-cam">Reveal the map over the crop</a>
         <AudienceNote>
-          <p>The script used the predicted class score before softmax, called a logit. The map started at 3 × 3. Each image has its own color scale. Testing whether the background caused this answer would require a controlled change to the input. <a href="/paper/#paper-grad-cam">Read the Grad-CAM method.</a></p>
+          <p>The script used the predicted class score before softmax, called a logit. The map started at 3 × 3. Each image has its own colour scale. Testing whether the background caused this answer would require a controlled change to the input. <a href="/paper/#paper-grad-cam">Read the Grad-CAM method.</a></p>
         </AudienceNote>
       </section>
 

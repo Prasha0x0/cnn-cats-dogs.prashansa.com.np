@@ -8,7 +8,7 @@ const options = [
 ---
 <section class="lab-card" id="shape-walk" aria-labelledby="shape-title">
   <h2 id="shape-title">Follow the tensor</h2>
-  <p class="lab-lead">Start with three color channels. Step through a model to see how many maps it keeps and how wide each map is.</p>
+  <p class="lab-lead">A tensor is an array of numbers. This photo starts as three grids of 96 × 96 numbers, one grid each for red, green and blue. A filter produces a new grid called a feature map. After the first scratch CNN block, there are 32 maps. Each has 48 rows and 48 columns.</p>
   <div data-work hidden>
     <div class="lab-controls">
       <label>Model
@@ -31,7 +31,7 @@ const options = [
   </div>
   <p>Read each shape as channels × height × width. The input is 3 × 96 × 96. At the end, each model gives one score for Cat and one for Dog.</p>
   <details><summary>Read both stage tables</summary><StageTable model="scratch" /><StageTable model="resnet" /></details>
-  <p class="lab-note"><strong>For ML students.</strong> A scratch convolution and its batch normalization have 9 × in × out + 3 × out trainable parameters. The count includes convolution biases and normalization scales and offsets. Running statistics are buffers. The ResNet18 stem produces 64 × 48 × 48 before max pooling.</p>
+  <p class="lab-note"><strong>For ML students.</strong> Let <code>in</code> and <code>out</code> count the input and output channels. Each 3 × 3 convolution in the scratch CNN has 9 × in × out filter weights and one bias per output channel. Batch normalization adds a scale and an offset per output channel. Together these give 9 × in × out + 3 × out trainable parameters. Running statistics are buffers. The ResNet18 stem produces 64 × 48 × 48 before max pooling.</p>
   <p role="status" class="lab-status"></p>
 </section>
 <script src="../../scripts/lab/shape-walk.ts"></script>

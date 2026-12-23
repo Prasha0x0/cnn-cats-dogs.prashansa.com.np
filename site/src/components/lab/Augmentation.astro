@@ -14,7 +14,7 @@ const controls = [
   <p>This toy starts with a saved test crop. The trainer sampled a new view from its decoded square during training.</p>
   <figure data-static>
     <img class="lab-sample" src={imageRegistry[5]['input-1'].src} width={imageRegistry[5]['input-1'].width} height={imageRegistry[5]['input-1'].height} loading="lazy" alt="A pale dog in the first saved test crop." />
-    <figcaption>At the starting settings, the new view shows the whole crop with its original colors.</figcaption>
+    <figcaption>At the starting settings, the new view shows the whole crop with its original colours.</figcaption>
   </figure>
   <div data-work hidden>
     <div class="lab-controls">
@@ -24,7 +24,7 @@ const controls = [
     </div>
     <div class="lab-pixels lab-pair">
       <figure><canvas width="192" height="192" role="img" aria-label="Original photo with crop rectangle"></canvas><figcaption>Original and crop boundary</figcaption></figure>
-      <figure><canvas width="96" height="96" role="img" aria-label="Transformed view"></canvas><figcaption>New training view</figcaption></figure>
+      <figure><canvas width="96" height="96" role="img" aria-label="Transformed view"></canvas><figcaption>Example view made from the saved test crop</figcaption></figure>
     </div>
     <fieldset class="lab-sliders"><legend>Adjust the view</legend>
       {controls.map(([key, label, min, max, step, value]) => <label for={`aug-${key}`}>
@@ -36,7 +36,7 @@ const controls = [
     <p class="lab-inspect" data-summary></p>
   </div>
   <p class="lab-credit">Bundled samples, Fig. 5. <a href="https://www.kaggle.com/datasets/shaunthesheep/microsoft-catsvsdogs-dataset">Photos from Microsoft Cats and Dogs, via Kaggle</a>. <a href="/originals/grad_cam.png">Open original figure</a>.</p>
-  <p class="lab-note"><strong>For ML students.</strong> The trainer crops, resizes, flips, rotates and changes color. Browser resampling can give different pixels. The trainer then scales RGB values to [0, 1] and normalizes each channel. Its means are [0.485, 0.456, 0.406] and its standard deviations are [0.229, 0.224, 0.225].</p>
+  <p class="lab-note"><strong>For ML students.</strong> The trainer crops, resizes, flips, rotates and changes colour. Browser resampling can give different pixels. The trainer then scales RGB values to [0, 1] and normalizes each channel. Its means are [0.485, 0.456, 0.406] and its standard deviations are [0.229, 0.224, 0.225].</p>
   <p role="status" class="lab-status"></p>
 </section>
 <script src="../../scripts/lab/augmentation.ts"></script>

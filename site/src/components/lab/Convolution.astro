@@ -7,7 +7,7 @@ const samples = imageRegistry[5];
   <p class="lab-lead">Look for the outline of the dog's ear. An edge filter lights up where nearby pixels change sharply.</p>
   <figure data-static>
     <img src={samples['input-1'].src} width={samples['input-1'].width} height={samples['input-1'].height} class="lab-sample" alt="The dog from the first test crop in Fig. 5." fetchpriority="high" />
-    <figcaption>The filter reads a square of nine gray pixels at a time.</figcaption>
+    <figcaption>The filter reads a square of nine grey pixels at a time.</figcaption>
   </figure>
   <div data-work hidden>
     <div class="lab-controls">
@@ -35,25 +35,25 @@ const samples = imageRegistry[5];
       <button data-apply type="button">Apply weights</button>
     </fieldset>
     <div class="lab-pixels">
-      {['Original RGB', 'Gray input', 'Filter output'].map(label => <figure>
+      {['Original RGB', 'Grey input', 'Filter output'].map(label => <figure>
         <canvas width="96" height="96" role="img" aria-label={`${label}, 96 by 96 pixels`}></canvas>
         <figcaption>{label}</figcaption>
       </figure>)}
     </div>
     <p data-mapping></p>
     <details>
-      <summary>Inspect the center pixel</summary>
-      <p>Read each grid from left to right. The center is at column 49, row 49, counting from one.</p>
+      <summary>Inspect the centre pixel</summary>
+      <p>Read each grid from left to right. The centre is at column 49, row 49, counting from one.</p>
       <div class="lab-controls">
-        <div><b>Gray input patch</b><pre data-patch></pre></div>
+        <div><b>Grey input patch</b><pre data-patch></pre></div>
         <div><b>Effective weights</b><pre data-weights></pre></div>
       </div>
       <p data-math></p>
     </details>
   </div>
-  <p id="conv-private">Your browser opens JPEG, PNG and WebP files in memory. It takes a square crop from the center and resizes it to 96 × 96. Your photo stays on your device. Choosing a file sends no network request.</p>
+  <p id="conv-private">Your browser opens JPEG, PNG and WebP files in memory. It takes a square crop from the centre and resizes it to 96 × 96. Your photo stays on your device. Choosing a file sends no network request.</p>
   <p class="lab-credit">Bundled samples, Fig. 5. <a href="https://www.kaggle.com/datasets/shaunthesheep/microsoft-catsvsdogs-dataset">Photos from Microsoft Cats and Dogs, via Kaggle</a>. <a href="/originals/grad_cam.png">Open original figure</a>.</p>
-  <p class="lab-note"><strong>For ML students.</strong> This example uses fixed weights on one gray channel. The scratch CNN learned weights across input channels. Here the window keeps its orientation, as in a CNN layer. At the border it repeats the nearest pixel.</p>
+  <p class="lab-note"><strong>For ML students.</strong> This example uses fixed weights on one grey channel. The scratch CNN learned weights across input channels. Here the window keeps its orientation, as in a CNN layer. At the border, this browser example repeats the nearest pixel. The scratch CNN’s 3 × 3 convolutions use one pixel of zero padding.</p>
   <p role="status" class="lab-status"></p>
 </section>
 <script src="../../scripts/lab/convolution.ts"></script>

@@ -30,7 +30,7 @@ const names = ['Scratch CNN', 'ResNet18'];
     </table>
   </div>
   <p class="lab-credit">Fig. 3. Both models saw the same 600 test photos. The original panels scale their blues separately. <a href="/originals/confusion_matrices.png">Open original figure</a>.</p>
-  <p class="lab-note"><strong>For ML students.</strong> Precision divides correct predictions of a class by its column total. Recall divides the same count by its row total. These counts cover one split, one seed. They do not identify which photos both models got right.</p>
+  <p class="lab-note"><strong>For ML students.</strong> The scratch CNN called 262 photos Dog. Of those, 203 had the folder label Dog, so Dog precision is 203/262. The test set contains 293 photos with the label Dog, so Dog recall is 203/293. These counts cover one split, one seed. They do not identify which photos both models got right.</p>
   <p role="status" class="lab-status"></p>
 </section>
 <script src="../../scripts/lab/matrix-explorer.ts"></script>

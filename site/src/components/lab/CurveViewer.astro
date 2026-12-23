@@ -8,7 +8,7 @@ const first = imageRegistry[2].loss;
 ---
 <section class="lab-card" id="curves" aria-labelledby="curves-title">
   <h2 id="curves-title">Inspect the learning curves</h2>
-  <p class="lab-lead">Follow the solid blue line to the second epoch. The scratch model made less accurate predictions on the validation photos at this point.</p>
+  <p class="lab-lead">An epoch is one pass through the training set. In the Loss panel, follow the solid blue line from epoch one to epoch two. The average penalty rose for the scratch CNN on the validation photos. Open Accuracy to see that it also got fewer labels right.</p>
   <div class="lab-controls" data-work hidden role="group" aria-label="Chart panel">
     {panels.map(({key, label, summary}, i) => <button type="button" data-panel={label} data-src={imageRegistry[2][key].src} data-width={imageRegistry[2][key].width} data-height={imageRegistry[2][key].height} data-summary={summary} aria-pressed={i === 0 ? 'true' : 'false'}>{label}</button>)}
     <button type="button" data-reset>Reset chart</button>

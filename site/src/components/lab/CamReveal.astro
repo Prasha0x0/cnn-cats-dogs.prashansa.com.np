@@ -33,7 +33,7 @@ const pairs = camCases.map((item) => ({
     </div>
   </div>
   <p class="lab-credit">Fig. 5. The gallery shows the first six test crops in order. The script chose ResNet18 for the gallery using rounded test accuracy. <a href="https://www.kaggle.com/datasets/shaunthesheep/microsoft-catsvsdogs-dataset">Photos from Microsoft Cats and Dogs, via Kaggle</a>. <a href="/originals/grad_cam.png">Open original figure</a>.</p>
-  <p class="lab-note"><strong>For ML students.</strong> Each map starts at 3 × 3 in layer4. It uses gradients of the predicted class score. The script rescales each map on its own. The slider uncovers pixels from the saved composite. A warm region alone cannot establish what caused a prediction.</p>
+  <p class="lab-note"><strong>For ML students.</strong> Each map starts at 3 × 3 in layer4. It uses gradients of the raw score for the class ResNet18 picked. The script takes these gradients before softmax converts the two raw scores to probabilities. The script rescales each map on its own. The slider uncovers pixels from the saved composite. A warm region alone cannot establish what caused a prediction.</p>
   <p role="status" class="lab-status"></p>
 </section>
 <script src="../../scripts/lab/cam-reveal.ts"></script>

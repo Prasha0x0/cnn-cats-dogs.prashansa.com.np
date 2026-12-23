@@ -25,7 +25,7 @@ const training = [
   ['Trained layers', 'All', 'Backbone and head'],
   ['Loss', 'Cross-entropy on logits', 'Cross-entropy on logits'],
   ['Optimizer', 'AdamW', 'AdamW'],
-  ['Initial learning rate', '0.002 throughout', '0.0001 backbone, 0.001 head'],
+  ['Initial learning rate', '0.002 for all layers', '0.0001 backbone, 0.001 head'],
   ['Weight decay', '0.0001', '0.0001'],
   ['Schedule', 'Cosine over 10 epochs', 'Cosine over 3 epochs'],
   ['Batch size', '64', '64'],
@@ -38,9 +38,9 @@ const limits = [
   ['One split, one seed', 'Fig. 3 gives aggregate counts. They cannot identify paired changes, measure variation across seeds or establish calibration. Save each label, prediction and probability. Repeat the comparison across seeds.'],
   ['Run records', 'The archive version, checksums, environment, hardware, numeric histories and checkpoint epochs are missing. Fig. 2 preserves the curves as an image. Save the input hashes, dependency lock, settings, hardware, timings and histories.'],
   ['Folder labels', 'In Fig. 1, top row, column 3 looks dog-like. The folder supplies the Cat label. The loader counts decode exceptions without recording their paths. Zero skipped applies to the selected 4,000 files. Inspect uncertain labels and log failures by path.'],
-  ['Image framing', 'The square resize can change body proportions. Fig. 4 shows full resized squares. The model saw center crops, as in Fig. 5. Save the evaluated crop with each error.'],
-  ['Map and score', 'Fig. 5 enlarges a 3 × 3 map and scales it separately for each image. The colors show regions linked to a score. The printed softmax scores are rounded. Test targeted edits to the input and assess calibration with saved probabilities.'],
-  ['Full-data estimate', 'The README gives an estimate for a scratch run on the full dataset. Fig. 2 shows the subset run and includes an early validation reversal. Measure a full-data run separately.'],
+  ['Image framing', 'The square resize can change body proportions. Fig. 4 shows full resized squares. The model saw centre crops, as in Fig. 5. Save the evaluated crop with each error.'],
+  ['Map and score', 'Fig. 5 enlarges a 3 × 3 map and scales it separately for each image. The colours show regions linked to a score. The printed softmax scores are rounded. Test targeted edits to the input and assess calibration with saved probabilities.'],
+  ['Full-data estimate', 'The README at revision 83d2ec4 estimated scratch CNN accuracy on the full dataset. The published run used 4,000 photos. Fig. 2 shows an early reversal on the validation set. Measure a full-data run separately.'],
   ['Run inputs and outputs', 'Unknown flags can pass silently. Tiny splits or zero epochs can stop the run. Fewer than six test items can break Fig. 5. Validation accuracy must exceed zero to save a first checkpoint. Old weights or an old mistakes image can survive in a reused directory. Validate the flags, sizes and epochs. Use a fresh directory.'],
   ['Resources and restart', 'Training holds the decoded images in RAM. The script has no device override, saved run log or training-resume state. The site has no weights or live inference. Runtime depends on the machine. Fewer epochs alone cannot establish lower cost. Record device, time and memory use, and save the state needed to resume.'],
   ['Photo terms', 'The BSD Zero Clause licence covers the code. The photos in Figs. 1, 4 and 5 have separate dataset terms. Keep the source notice with each crop and check public exhibit rights against those terms before release.'],
@@ -78,7 +78,7 @@ const bib = `@misc{tuladhar2026catsdogs,
 
     <section id="data" class="paper-part">
       <h2>1. Task and data</h2>
-      <p>The model receives a color crop and predicts its folder label. The script sorts class folders by name. In <code>PetImages</code>, Cat is class 0 and Dog is class 1.</p>
+      <p>The model receives a colour crop and predicts its folder label. The script sorts class folders by name. In <code>PetImages</code>, Cat is class 0 and Dog is class 1.</p>
       <p>Seed 42 sets the Python, NumPy and PyTorch random generators. Within each class, the script sorts JPG, JPEG and PNG paths, shuffles them and takes 2,000 before decoding. Pillow converts each file to RGB, fits a thumbnail within 220 × 220 pixels and resizes it to a 110 × 110 square. The last step can change proportions. All 4,000 selected files decoded.</p>
       <p>The script shuffles the pooled files with the same Python generator. It takes the first 70% for training, the next 15% for validation and the rest for testing. Both models use the same split. Related photos could cross sets because the script splits by file.</p>
       <div class="paper-scroll" tabindex="0" role="region" aria-labelledby="split-caption">
@@ -89,7 +89,7 @@ const bib = `@misc{tuladhar2026catsdogs,
       </div>
       <p>For training, draw a crop with area fraction 0.7 to 1.0 and aspect ratio 3/4 to 4/3. Resize it to 96 × 96. Flip it horizontally with probability 0.5. Rotate by up to 10° in either direction. Vary brightness, contrast and saturation with jitter strength 0.2 for each.</p>
       <div id="fig-1" class="paper-inset"><Figure id={1} eager caption="Top row, column 3 looks dog-like. Its folder label is Cat." /></div>
-      <p>Validation and test use a 96 × 96 center crop. All three splits scale the RGB channels to float32 in [0, 1]. Each channel subtracts its ImageNet mean and divides by its standard deviation. In RGB order the means are <code>[0.485, 0.456, 0.406]</code> and the standard deviations are <code>[0.229, 0.224, 0.225]</code>.</p>
+      <p>Validation and test use a 96 × 96 centre crop. All three splits scale the RGB channels to float32 in [0, 1]. For each channel, the script subtracts the ImageNet mean from each pixel value. It then divides the result by that channel’s ImageNet standard deviation. In RGB order the means are <code>[0.485, 0.456, 0.406]</code> and the standard deviations are <code>[0.229, 0.224, 0.225]</code>.</p>
       <a class="paper-slide" href="/talk/#slide-4">Slide 4 · Give each split one job</a>
     </section>
 
@@ -148,10 +148,10 @@ const bib = `@misc{tuladhar2026catsdogs,
       </div>
       <Equation tex={String.raw`\alpha_k^c=\frac{1}{HW}\sum_{i,j}\frac{\partial y^c}{\partial A_{ij}^k}`} meaning="For each channel, the mean gradient gives its weight for the predicted class." />
       <Equation tex={String.raw`L^c=\operatorname{ReLU}\!\left(\sum_k\alpha_k^c A^k\right)`} meaning="Multiply each activation map by its weight. Add the maps and keep the positive part." />
-      <p>Use bilinear interpolation with <code>align_corners=False</code> to resize the map to the crop. Divide by that map’s maximum plus <code>1e-8</code>. Overlay <code>jet</code> colors at alpha 0.45 on the crop after reversing channel normalization.</p>
+      <p>Use bilinear interpolation with <code>align_corners=False</code> to resize the map to the crop. Divide by that map’s maximum plus <code>1e-8</code>. Overlay <code>jet</code> colours at alpha 0.45 on the crop after reversing channel normalization.</p>
       <div id="fig-5" class="paper-inset"><Figure id={5} caption="The top row shows the test crops. The bottom row shows the maps for the predicted classes." /></div>
       <p>From left to right the folder labels are Dog, Cat, Cat, Cat, Cat and Dog. The predictions are Cat, Cat, Cat, Cat, Cat and Dog. Their displayed scores, all rounded, are 56%, 100%, 100%, 100%, 67% and 100%.</p>
-      <p>In column 1 the warmest patch lies to the right of the dog. It marks a region linked to the Cat score. Column 2 also has a map for Cat, this time on an actual cat. Separate color scales prevent an absolute comparison of intensity. <a href="/lab/#grad-cam">Reveal each overlay on its own crop.</a></p>
+      <p>In column 1 the warmest patch lies to the right of the dog. It marks a region linked to the Cat score. Column 2 also has a map for Cat, this time on an actual cat. Separate colour scales prevent an absolute comparison of intensity. <a href="/lab/#grad-cam">Reveal each overlay on its own crop.</a></p>
       <a class="paper-slide" href="/talk/#slide-13">Slide 13 · Inspect the first dog</a>
     </section>
 
@@ -172,7 +172,7 @@ const bib = `@misc{tuladhar2026catsdogs,
       <h3>Reproducibility checklist</h3>
       <dl class="paper-records">
         <div><dt>Available</dt><dd><ul>{available.map((item) => <li>{item}</li>)}</ul></dd></div>
-        <div><dt>Needed for an exact replay</dt><dd><ul>{needed.map((item) => <li>{item}</li>)}</ul></dd></div>
+        <div><dt>Missing records that would help us repeat and check the run</dt><dd><ul>{needed.map((item) => <li>{item}</li>)}</ul></dd></div>
       </dl>
       <p>Git contains neither the trained weights nor the state needed to resume training. Check flag names carefully. The script ignores unknown flags. Tiny splits, zero epochs or no improvement over zero validation accuracy can leave a checkpoint missing. A reused output folder can supply old weights or an old error strip.</p>
       <p><a href={links.colab}>Open the notebook in Colab</a> · <a href={links.repo}>Open the project repository</a></p>

@@ -65,8 +65,8 @@ const trainingStep = excerpt.map(line => line.slice(indent)).join("\n");
             <p class="talk-label">Evaluation path</p>
             <ol class="talk-list">
               <li><strong>Resize to a square.</strong> This can change the shape of the animal.</li>
-              <li><strong>Take the center crop.</strong> Both models receive the same view.</li>
-              <li><strong>Normalize each color channel.</strong> Use the training recipe's fixed values.</li>
+              <li><strong>Take the centre crop.</strong> Both models receive the same view.</li>
+              <li><strong>Normalize each colour channel.</strong> Use the training recipe's fixed values.</li>
             </ol>
             <p class="talk-band"><strong>96 × 96 pixels</strong> · Red, green and blue (RGB)</p>
           </div>
@@ -81,13 +81,13 @@ const trainingStep = excerpt.map(line => line.slice(indent)).join("\n");
         </div>
         <div class="training-inset">
           <Figure compact id={1} variant="tile-1" caption="Fig. 1, first training view. Dog." />
-          <p><strong>Training views can change.</strong><br />A crop, flip, turn or color change gives the model another view of a labelled photo.</p>
+          <p><strong>Training views can change.</strong><br />A crop, flip, turn or colour change gives the model another view of a labelled photo.</p>
         </div>
       </Slide>
 
       <Slide slide={slides[4]}>
         <ol class="talk-flow">
-          <li><span class="talk-disc">1</span><h3>Read</h3><p>Start with the three color channels.</p><code>3 × 96 × 96</code></li>
+          <li><span class="talk-disc">1</span><h3>Read</h3><p>Start with the three colour channels.</p><code>3 × 96 × 96</code></li>
           <li class="inspect"><span class="talk-disc">2</span><h3>Filter</h3><p>Scan nearby pixels. Pool the responses after each block.</p></li>
           <li><span class="talk-disc">3</span><h3>Average</h3><p>Reduce each final feature map to one value.</p><code>256 values</code></li>
           <li><span class="talk-disc">4</span><h3>Score</h3><p>Give each class a score. Pick the larger one.</p><code>Cat · Dog</code></li>
@@ -115,9 +115,9 @@ const trainingStep = excerpt.map(line => line.slice(indent)).join("\n");
       <Slide slide={slides[6]}>
         <div class="talk-grid code-layout">
           <div class="code-card">
-            <p class="talk-label">PyTorch · training step</p>
+            <p class="talk-label">PyTorch · training step from this checkout</p>
             <pre><code>{trainingStep}</code></pre>
-            <a href={`${source}#L${forward + 1}`}>Read the training loop</a>
+            <a href={source}>Read the published training script</a>
           </div>
           <ol class="talk-list">
             <li><strong>Predict.</strong> Give each photo a score for each class.</li>
@@ -166,7 +166,7 @@ const trainingStep = excerpt.map(line => line.slice(indent)).join("\n");
             <Figure compact id={4} variant="tile-1" caption="Fig. 4, tile 1. Full resized view. Cat called Dog, 100% rounded." />
             <Figure compact id={4} variant="tile-2" caption="Fig. 4, tile 2. Full resized view. Cat called Dog, 100% rounded." />
           </div>
-          <div class="talk-card inspect"><h3>Start with the highest scores</h3><p>The strip ranks ResNet18's errors by prediction score before rounding. These tiles come first.</p><p>The model saw a center crop of each square.</p></div>
+          <div class="talk-card inspect"><h3>Start with the highest scores</h3><p>The strip ranks ResNet18's errors by prediction score before rounding. These tiles come first.</p><p>The model saw a centre crop of each square.</p></div>
         </div>
         <p class="talk-line">The gallery uses the model with the higher rounded test accuracy.</p>
       </Slide>
@@ -174,7 +174,7 @@ const trainingStep = excerpt.map(line => line.slice(indent)).join("\n");
       <Slide slide={slides[11]}>
         <ol class="talk-flow">
           <li><span class="talk-disc">1</span><h3>Select</h3><p>Take the score for the predicted class before softmax.</p></li>
-          <li><span class="talk-disc">2</span><h3>Trace</h3><p>Find the gradients of this score at ResNet18's last group of blocks.</p><code>layer4</code></li>
+          <li><span class="talk-disc">2</span><h3>Trace</h3><p>At each location in the last group of blocks, calculate how sensitive the raw class score is to a small change in each feature value. These sensitivities are the gradients.</p><code>layer4</code></li>
           <li class="inspect"><span class="talk-disc">3</span><h3>Weight</h3><p>Average the gradients within each channel. Multiply each feature map by its weight.</p></li>
           <li><span class="talk-disc">4</span><h3>Combine</h3><p>Sum the maps. Keep positive values with ReLU and resize the result.</p></li>
         </ol>
@@ -201,7 +201,7 @@ const trainingStep = excerpt.map(line => line.slice(indent)).join("\n");
             <div class="photo-pair"><Figure compact id={5} variant="input-2" caption="Column 2 input." /><Figure compact id={5} variant="overlay-2" caption="Column 2 overlay." /></div>
           </div>
         </div>
-        <p class="talk-band">These crops sit next to each other in test order. Each map uses its own color scale.</p>
+        <p class="talk-band">These crops sit next to each other in test order. Each map uses its own colour scale.</p>
       </Slide>
 
       <Slide slide={slides[14]}>
@@ -216,8 +216,8 @@ const trainingStep = excerpt.map(line => line.slice(indent)).join("\n");
       <Slide slide={slides[15]} kind="close">
         <ol class="next-steps">
           <li><span class="talk-disc">1</span><h3>Audit the photos</h3><p>Check the labels. Group related photos before the split.</p><a href="/paper/#limitations">Inspect the limits</a></li>
-          <li><span class="talk-disc">2</span><h3>Match the training</h3><p>Compare the same architecture with and without ImageNet weights.</p><a href="/lab/#shape-walk">Explore the models</a></li>
-          <li><span class="talk-disc">3</span><h3>Save the evidence</h3><p>Keep split paths, settings and predictions for each photo.</p><a href={notebook}>Open in Colab</a></li>
+          <li><span class="talk-disc">2</span><h3>Match the training</h3><p>Train ResNet18 with and without ImageNet weights under the same settings. Choose the gallery model on validation before testing.</p><a href="/lab/#shape-walk">Explore the models</a></li>
+          <li><span class="talk-disc">3</span><h3>Save the evidence</h3><p>Repeat with several seeds. Save split paths, settings and both models’ scores for each photo.</p><a href={notebook}>Open in Colab</a></li>
         </ol>
         <a class="closing-link" href="/paper/#reproduce">Read the paper's guide to repeating the experiment <span aria-hidden="true">→</span></a>
       </Slide>

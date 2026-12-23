@@ -12,7 +12,7 @@
   <small>First six test crops, in split order. In the first crop, the warmest patch is beside the dog. Photos from <a href="https://www.kaggle.com/datasets/shaunthesheep/microsoft-catsvsdogs-dataset">Microsoft Cats and Dogs</a>.</small>
 </p>
 
-**ResNet18 identified 115 more pets on the same 600 test photos.** Both models saw 96 × 96 pixel crops. One split, one seed.
+**ResNet18 got 566 of the 600 test photos right. The scratch CNN got 451 right.** That is 115 more correct answers in total. The saved counts do not show which photos changed from right to wrong or from wrong to right. Both models saw 96 × 96 pixel crops. One split, one seed.
 
 | Model | Trainable parameters | Epochs | Correct / test | Test accuracy |
 | --- | ---: | ---: | ---: | ---: |
@@ -21,13 +21,13 @@
 
 ## Try it in your browser
 
-[Open the showcase](https://cnn-cats-dogs.prashansa.com.np). Follow a prediction in the **story**, step through the **talk**, read the method in the **paper**, or try the image experiments in the **lab**. The site uses saved figures. Photo experiments run in your browser. To train the models, open the notebook.
+[Open the showcase](https://cnn-cats-dogs.prashansa.com.np). Follow a prediction in the **story**, step through the **talk**, read the method in the **paper**, or try the image experiments in the **lab**. The site uses saved figures. Photo experiments run in your browser. To train the models, follow [Run locally with uv](#run-locally-with-uv).
 
 ## The two models
 
 **SimpleCNN** learns its filters from scratch. Each of its four blocks applies two convolutions and pools nearby values. The head averages each feature map, applies dropout and gives one score per class.
 
-**ResNet18** starts with filters learned on ImageNet. Each residual block adds its input, or a projection of it, to the block output. A new head gives scores for cat and dog. Training updates the whole network. The head learns at ten times the rate of the pretrained layers.
+**ResNet18** starts with filters learned on ImageNet. Each residual block sends its input through two convolutions and along a shortcut. If the shape changes, the shortcut changes the input to match. The block adds the two results, then applies ReLU, which sets negative values to zero. A new head gives scores for cat and dog. Training updates the whole network. The new output layer starts with a learning rate of 0.001. The pretrained layers start at 0.0001. The schedule reduces both rates during training.
 
 ## Results
 
@@ -40,22 +40,25 @@ The run used 2,000 photos per class and skipped zero files. The split had 2,800 
 
 SimpleCNN called 90 dogs cats. ResNet18 made that error 14 times. The counts come from the [test matrices](outputs/confusion_matrices.png). The [metrics file](outputs/metrics.json) records accuracy to four decimal places.
 
-![Loss and accuracy by epoch. SimpleCNN validation accuracy dips early and then improves. ResNet18 reaches higher validation accuracy in three epochs.](outputs/training_curves.png)
+![Loss at left and accuracy at right, by training epoch. Dashed lines show training and solid lines show validation. At epoch two, SimpleCNN validation loss rises and accuracy falls. Later points generally improve. The blue SimpleCNN curves cover ten epochs. The ochre ResNet18 curves cover three.](outputs/training_curves.png)
 
 ## Grad-CAM
 
-Grad-CAM uses gradients to weight the last block's feature maps for the predicted class. The hero figure enlarges a 3 × 3 ResNet18 map over each crop. A warm region supports that score. Each map has its own scale. In the first column, the model gives cat a rounded score of 56%.
+Grad-CAM draws a map for one class score. Here it uses the raw score for the class ResNet18 picked, before softmax converts the two scores to probabilities. A gradient measures how sensitive that raw score is to a small change in a feature value. Grad-CAM averages the gradients in each output channel of `layer4`. It uses these averages to weight the feature maps, adds the maps and keeps the positive values. Each map starts with just 3 × 3 locations and has its own colour scale.
+
+In the first crop, the warmest patch lies to the right of the dog. It marks a region associated with the Cat score. To test the effect of that background, change the background in the crop and run the model again. The displayed Cat probability rounds to 56%.
 
 ![Eight ResNet18 errors in order of model confidence. Two cats receive a rounded dog score of 100%.](outputs/mistakes.png)
 
-The strip shows eight of the 34 errors. It shows the resized photos before the center crop. The published gallery used test accuracy to choose ResNet18. New runs use peak validation accuracy to select the gallery model.
+The script ranked all 34 ResNet18 errors by the probability it gave its chosen class. It sorted the scores before rounding. The strip shows the highest eight. It shows each resized photo before the centre crop. Photos from [Microsoft Cats and Dogs, via Kaggle](https://www.kaggle.com/datasets/shaunthesheep/microsoft-catsvsdogs-dataset).
+
+The published run chose ResNet18 for the galleries because it had the higher rounded test accuracy. The current training script chooses the gallery model by its highest validation accuracy.
 
 ## Quick start in Google Colab
 
-1. [Open the notebook](https://colab.research.google.com/github/Prasha0x0/cnn-cats-dogs.prashansa.com.np/blob/main/cnn_cats_dogs.ipynb).
-2. Choose **Runtime > Change runtime type** and select a GPU.
-3. Select **Runtime > Run all**. The data cell downloads the public Kaggle dataset without credentials. The parameters cell starts with the published settings.
-4. Read the two test reports and inspect the figures below them. The runtime saves the metrics, figures and best weights in `outputs/`.
+1. Open the [saved metrics](outputs/metrics.json) and the [five figures](outputs/) to inspect the published run. You can do this without a GPU or a dataset download.
+2. [Open the project notebook in Colab](https://colab.research.google.com/github/Prasha0x0/cnn-cats-dogs.prashansa.com.np/blob/main/cnn_cats_dogs.ipynb) to inspect its setup.
+3. To repeat the published settings with the training script, follow [Run locally with uv](#run-locally-with-uv).
 
 ## Run locally with uv
 
@@ -70,16 +73,18 @@ The first run downloads the ImageNet weights. Use a fresh output directory for e
 ## How it works
 
 1. Shuffle file paths with seed 42, cap each class, decode the photos and skip unreadable files. Shuffle the pooled photos and split by file.
-2. Train on random crops, flips, small rotations and colour changes. Use a center crop for validation and test. Normalize all crops with the ImageNet channel means and standard deviations.
+2. Train on random crops, flips, small rotations and colour changes. Use a centre crop for validation and test. Normalize all crops with the ImageNet channel means and standard deviations.
 3. Train each model with cross-entropy, AdamW and a cosine learning-rate schedule. Keep the first checkpoint that reaches each model's highest validation accuracy.
 4. Evaluate both checkpoints on the same test set. Save the counts as plots and the accuracies as JSON.
 
 ![Sixteen training crops after augmentation. The pets appear at different positions, angles and scales.](outputs/augmented_samples.png)
 
+These are the first 16 views in the previewed training batch. The folders supply the labels. The third tile in the top row looks dog-like and carries the label Cat. Check the original before treating it as a label error. Photos from [Microsoft Cats and Dogs, via Kaggle](https://www.kaggle.com/datasets/shaunthesheep/microsoft-catsvsdogs-dataset).
+
 ## Limits
 
 - One split, one seed. The split has no duplicate check or grouping by animal. Related photos could occur on both sides.
-- The models differ in size, initialization, learning rates and training time in epochs. This comparison measures the combined recipes.
+- The models differ in architecture, size, starting weights, learning rates and number of training passes. The accuracy gap compares these complete training recipes. To test the effect of ImageNet weights, train two ResNet18 models with the same settings and change only their starting weights.
 - The run has no saved split manifest or dependency lock. A new download or library version can change results.
 - Grad-CAM gives a coarse map for one class score. A rounded score of 100% can accompany a wrong prediction.
 
@@ -87,12 +92,12 @@ The first run downloads the ImageNet weights. Use a fresh output directory for e
 
 | Path | Contents |
 | --- | --- |
-| `cnn_cats_dogs.ipynb` | Colab setup, training cells and inline figures |
-| `cnn_cats_dogs.py` | The same pipeline in Python cells and a command-line entry point |
+| `cnn_cats_dogs.ipynb` | Project notebook |
+| `cnn_cats_dogs.py` | Training script with Python cells and a command-line entry point |
 | `outputs/` | Five published figures and the metrics file |
 | `requirements.txt` | Python dependencies for local training |
 | `site/` | Source for the showcase, talk, paper and lab |
-| `.github/workflows/python.yml` | Script and notebook checks |
+| `.github/workflows/python.yml` | Python workflow |
 
 ## Licence and data
 
