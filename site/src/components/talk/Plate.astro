@@ -1,0 +1,20 @@
+---
+import { imageRegistry } from "../../assets/generated/registry";
+import { figureMeta, run, type FigureId } from "../../data/run";
+interface Props { id: FigureId; variant: string; label: string; alt: string; grid?: boolean }
+const { id, variant, label, alt, grid } = Astro.props;
+const assets: Readonly<Record<string, ImageMetadata>> = imageRegistry[id];
+const asset = assets[variant];
+if (!asset) throw Error(`Missing Fig. ${id} crop ${variant}`);
+const side = run.cam.side;
+const lines = Array.from({ length: side - 1 }, (_, i) => i + 1);
+---
+<figure class="deck-plate">
+  <div class="plate-image">
+    <img src={asset.src} width={asset.width} height={asset.height} alt={alt} decoding="async" />
+    {grid && <svg class="map-grid" viewBox={`0 0 ${side} ${side}`} preserveAspectRatio="none" aria-hidden="true">
+      {lines.map(i => <path d={`M ${i} 0 V ${side} M 0 ${i} H ${side}`} />)}
+    </svg>}
+  </div>
+  <figcaption><a href={figureMeta[id].original}>{label}</a></figcaption>
+</figure>

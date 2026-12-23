@@ -1,36 +1,30 @@
 ---
-import { models } from '../../data/run';
-import MatrixTable from '../MatrixTable.astro';
-const labels = ['Cat', 'Dog'];
-const names = ['Scratch CNN', 'ResNet18'];
+import Stage from './Stage.astro';
+import { classes, models, figureMeta } from '../../data/run';
+const dog=models[0].perClass[1];
 ---
-<section class="lab-card" id="matrix" aria-labelledby="matrix-title">
-  <h2 id="matrix-title">Read the counts</h2>
-  <p class="lab-lead">Pick a cell. Read across a row to follow the photos with the same folder label. Read down a column to find all predictions of one class.</p>
-  <div data-static><MatrixTable model="scratch" /><MatrixTable model="resnet" /></div>
-  <div data-work hidden>
-    <div class="lab-controls">
-      <label>Model <select>{models.map((model, i) => <option value={i} data-counts={JSON.stringify(model.matrix)}>{names[i]}</option>)}</select></label>
-      <button type="button" data-reset>Reset counts</button>
+<Stage id="matrix" plate="Plate 04 / Test set" title="Sort the answers" goal="Regroup the same test answers to see what counts towards recall and precision." challenge="Pick Dog recall, then Dog precision. Watch the correct dogs and read who joins them.">
+  <div slot="visual">
+    <p>Actual means the label on the folder.</p>
+    <div data-interactive>
+      <label>Group dots by<select data-group><option>Actual class</option><option>Predicted class</option><option>Right or wrong</option></select></label>
+      <p class="lab-dot-key"><span>■ Correct</span><span>◆ Wrong</span></p>
+      <p class="denominator" data-reading></p>
+      <div class="answer-field" data-dots role="img" aria-label="Test answers grouped by actual class"><b></b><b></b></div>
     </div>
-    <div class="lab-matrix">
-      <table class="lab-counts">
-        <caption></caption>
-        <thead><tr><th scope="col">Actual class</th>{labels.map(label => <th scope="col">Predicted {label}</th>)}</tr></thead>
-        <tbody>{labels.map((actual, row) => <tr><th scope="row">{actual}</th>{labels.map((predicted, col) => <td>
-          <button type="button" data-row={row} data-col={col} aria-label={`${actual} predicted as ${predicted}`}></button>
-        </td>)}</tr>)}</tbody>
-      </table>
-      <p class="lab-inspect" data-reading></p>
-    </div>
-    <table class="lab-ratios">
-      <caption>Per-class results (percentages rounded to one decimal)</caption>
-      <thead><tr><th scope="col">Class</th><th scope="col">Precision</th><th scope="col">Recall</th></tr></thead>
-      <tbody>{labels.map(label => <tr><th scope="row">{label}</th><td></td><td></td></tr>)}</tbody>
-    </table>
+    <p class="lab-caption">Each dot is one answer. Dot positions carry no photo identity.</p>
+    <div data-static>{models.map(m => <table><caption>{m.id==='scratch'?'SimpleCNN':m.name}</caption><thead><tr><th>Actual</th>{classes.map(c => <th>Predicted {c}</th>)}</tr></thead><tbody>{m.matrix.map((row,i) => <tr><th scope="row">{classes[i]}</th>{row.map(n => <td>{n}</td>)}</tr>)}</tbody></table>)}</div>
   </div>
-  <p class="lab-credit">Fig. 3. Both models saw the same 600 test photos. The original panels scale their blues separately. <a href="/originals/confusion_matrices.png">Open original figure</a>.</p>
-  <p class="lab-note"><strong>For ML students.</strong> Precision divides correct predictions of a class by its column total. Recall divides the same count by its row total. These counts cover one split, one seed. They do not identify which photos both models got right.</p>
-  <p role="status" class="lab-status"></p>
-</section>
-<script src="../../scripts/lab/matrix-explorer.ts"></script>
+  <div data-interactive>
+    <label>Model<select data-model>{models.map(m => <option data-counts={JSON.stringify(m.matrix)}>{m.name}</option>)}</select></label>
+    <table><caption>Pick a cell to isolate its dots</caption><thead><tr><th>Actual</th>{classes.map(c => <th>Predicted {c}</th>)}</tr></thead>
+      <tbody>{classes.map((c,r) => <tr><th scope="row">{c}</th>{classes.map((_,p) => <td><button data-cell={r*2+p}>{models[0].matrix[r][p]}</button></td>)}</tr>)}</tbody>
+    </table>
+    <table><caption>Pick a measure to see its dots</caption><thead><tr><th>Class</th><th>Recall</th><th>Precision</th></tr></thead>
+      <tbody>{classes.map((c,i) => <tr><th scope="row">{c}</th>{['recall','precision'].map(metric => <td><button data-class={i} data-metric={metric}></button></td>)}</tr>)}</tbody>
+    </table>
+    <div class="lab-buttons"><button data-all>Show all dots</button><button data-reset>Reset</button></div>
+  </div>
+  <p slot="note">The scratch CNN called {dog.predicted} photos Dog. Of those, {dog.hits} had the folder label Dog. Dog precision is {dog.hits}/{dog.predicted}. The set contains {dog.actual} dogs, so Dog recall is {dog.hits}/{dog.actual}. These counts cover one split, one seed. They cannot tell us which photos both models got right.</p>
+  <p slot="credit">Fig. 3. Both models saw the same {models[0].total} test photos in the published run. Each original panel uses its own blue scale. <a href={figureMeta[3].original}>Open the original figure</a>.</p>
+</Stage>

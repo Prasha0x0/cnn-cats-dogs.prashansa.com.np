@@ -1,0 +1,27 @@
+---
+import { imageRegistry } from "../../assets/generated/registry";
+import { figureMeta, mistakeCases, run } from "../../data/run";
+const photo = imageRegistry[4]["tile-2"];
+const item = mistakeCases[1];
+const full = run.decodedSide;
+const side = run.imgSize;
+const inset = (full-side)/2;
+const label = `Fig. 4 · Tile ${item.column}`;
+---
+<div class="crop-comparison">
+  <figure>
+    <svg viewBox={`0 0 ${full} ${full}`} role="img" aria-label={`Full ${full} by ${full} view. The outlined square marks the centre ${side} by ${side} pixels.`}>
+      <image href={photo.src} width={full} height={full} preserveAspectRatio="none"/>
+      <rect x={inset} y={inset} width={side} height={side} fill="none" stroke="#1f2a33" stroke-width="1.8"/>
+      <rect x={inset} y={inset} width={side} height={side} fill="none" stroke="#ffce80" stroke-width=".8"/>
+    </svg>
+    <figcaption><a href={figureMeta[4].original}>{label}</a><br/>Full resized view · {full} × {full}</figcaption>
+  </figure>
+  <figure>
+    <svg viewBox={`${inset} ${inset} ${side} ${side}`} role="img" aria-label={`Enlarged centre of the same saved tile. Folder label ${item.actual}. Predicted ${item.predicted}.`}>
+      <image href={photo.src} width={full} height={full} preserveAspectRatio="none"/>
+    </svg>
+    <figcaption><strong>Pixels the model saw</strong><br/>{item.predicted} probability, rounded to <strong>{item.score}%</strong></figcaption>
+  </figure>
+</div>
+<p class="slide-band">The middle {side} pixels span {(100*side/full).toFixed(1)}% of each side. Both views come from the saved error figure.</p>

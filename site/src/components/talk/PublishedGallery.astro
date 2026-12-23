@@ -1,0 +1,20 @@
+---
+import { Image } from "astro:assets";
+import { imageRegistry } from "../../assets/generated/registry";
+import { figureMeta, links, mistakeCases, camCases, models } from "../../data/run";
+interface Props { id: 4 | 5 }
+const { id } = Astro.props;
+const meta = figureMeta[id];
+---
+<figure class="evidence-figure">
+  <picture><Image src={imageRegistry[id].full} alt={id === 4
+    ? "Eight ResNet18 errors. Each tile shows the full resized square before the centre crop."
+    : "Six evaluated crops above their saved ResNet18 overlays. The first dog has a warm patch to its right."}
+    format="webp" loading="lazy"/></picture>
+  <figcaption><strong>Fig. {id}. {meta.title}.</strong>
+    {id === 4 ? <p>The strip shows the {mistakeCases.length} largest predicted probabilities among {models[1].errors} errors. It sorts them before rounding. The model saw the centre of each square.</p> :
+      <p>Read each column from the evaluated crop down to its predicted-class overlay. These are the first {camCases.length} test items in order. Each map has its own colour scale.</p>}
+    <p>For the published figures, the script chose ResNet18 because it had the higher rounded test accuracy.</p>
+    <span class="figure-links"><a href={meta.original}>Open original figure</a><a href={links.dataset}>Photos from Microsoft Cats and Dogs, via Kaggle</a></span>
+  </figcaption>
+</figure>

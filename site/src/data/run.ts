@@ -89,29 +89,29 @@ function example<C extends number>(column: C, actual: typeof classes[number], pr
 // Whole percentages are the rounded scores printed on the two figures.
 export const camCases = [
   example(1,'Dog','Cat',56,'The warmest patch lies to the right of the dog.'),
-  example(2,'Cat','Cat',100,'The warm patch covers the chest below the face.'),
-  example(3,'Cat','Cat',100,'A warm band crosses the dark cat near its eye.'),
-  example(4,'Cat','Cat',100,'The warm patch covers the middle of the tabby’s face.'),
-  example(5,'Cat','Cat',67,'The warm patch crosses the pale cat above the bowl.'),
-  example(6,'Dog','Dog',100,'The warm patch covers the side of the dog’s head.')
+  example(2,'Cat','Cat',100,'ResNet18 predicted Cat. Its displayed score rounds to 100%.'),
+  example(3,'Cat','Cat',100,'The folder label and prediction both say Cat. The score rounds to 100%.'),
+  example(4,'Cat','Cat',100,'This correct Cat prediction also has a score that rounds to 100%.'),
+  example(5,'Cat','Cat',67,'ResNet18 predicted Cat with a score that rounds to 67%.'),
+  example(6,'Dog','Dog',100,'This is the second dog in the six crops. ResNet18 predicted Dog.')
 ] as const;
 export const mistakeCases = [
-  example(1,'Cat','Dog',100,'Two people hold cats.'), example(2,'Cat','Dog',100,'A cat walks beside plants.'),
-  example(3,'Cat','Dog',97,'A pale cat leans down on a platform.'), example(4,'Dog','Cat',97,'A person holds a small dog.'),
-  example(5,'Dog','Cat',96,'A dark dog faces away from the camera.'), example(6,'Dog','Cat',94,'A pale dog crosses a pale floor.'),
-  example(7,'Cat','Dog',91,'A cat with orange, black and white fur looks up.'), example(8,'Cat','Dog',89,'A black cat lies on a pale floor.')
+  example(1,'Cat','Dog',100,'The folder label says Cat. The Dog score rounds to 100%.'), example(2,'Cat','Dog',100,'This is the second error with a Dog score that rounds to 100%.'),
+  example(3,'Cat','Dog',97,'The folder label says Cat. The Dog score rounds to 97%.'), example(4,'Dog','Cat',97,'The folder label says Dog. The Cat score rounds to 97%.'),
+  example(5,'Dog','Cat',96,'The folder label says Dog. The Cat score rounds to 96%.'), example(6,'Dog','Cat',94,'The folder label says Dog. The Cat score rounds to 94%.'),
+  example(7,'Cat','Dog',91,'The folder label says Cat. The Dog score rounds to 91%.'), example(8,'Cat','Dog',89,'A black cat lies on a pale floor.')
 ] as const;
 export const trainingLabels = ['Dog','Dog','Cat','Cat','Dog','Cat','Cat','Dog','Cat','Cat','Dog','Cat','Dog','Cat','Dog','Cat'] as const;
 
 const descriptions = [
-  ['Training views','Sixteen training views show crops, flips and changes in color. Some views have black corners.',
+  ['Training views','Sixteen training views show crops, flips and changes in colour. Some views have black corners.',
    'These views come from the first training batch. Folder names supply the labels.'],
   ['Learning curves','Loss and accuracy by epoch. Scratch validation accuracy dips at epoch two, then generally rises.',
-   'Blue shows the scratch CNN for ten epochs. Ochre shows ResNet18 for three. Dashed lines show training. Solid lines show validation. The scratch validation loss rises at epoch two. The full-data estimate has no measured result here.'],
+   'Blue shows the scratch CNN for ten epochs. Ochre shows ResNet18 for three. Dashed lines show training. Solid lines show validation. The scratch validation loss rises at epoch two. These curves show training on the selected subset.'],
   ['Test counts','Actual classes form the rows. Predictions form the columns. The scratch CNN makes 149 errors and ResNet18 makes 34.',
    'Read Cat then Dog in each row. Scratch CNN: 248, 59 and 90, 203. ResNet18: 287, 20 and 14, 279. Each panel uses its own blue scale.'],
-  ['Eight test errors','Eight ResNet18 errors in order of score. Each photo shows the full resized square before the center crop.',
-   'The script chose ResNet18 by rounded test accuracy. These are its eight highest scores among 34 errors. The script sorts scores before rounding. Each photo shows the full resized view before the center crop.'],
+  ['Eight test errors','Eight ResNet18 errors in order of score. Each photo shows the full resized square before the centre crop.',
+   'The script chose ResNet18 by rounded test accuracy. These are its eight highest scores among 34 errors. The script sorts scores before rounding. Each photo shows the full resized view before the centre crop.'],
   ['Saved Grad-CAM maps','Six test crops above their ResNet18 overlays. In column 1 the model calls a dog a cat. The warmest patch lies to its right.',
    'The script chose ResNet18 by rounded test accuracy. These are the first six test items in order. Each map has its own scale. Scores on the figure are rounded.']
 ];

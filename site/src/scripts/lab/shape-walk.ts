@@ -1,59 +1,52 @@
-export {};
+import { all, announce, find, ready } from './shared';
 
-interface Stage {
-  name: string;
-  shape: string;
-  operation: string;
-  parameters: number;
-}
-
-function mount(root: HTMLElement) {
-  const get = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
-  const model = get<HTMLSelectElement>('select');
-  const previous = get<HTMLButtonElement>('[data-prev]');
-  const next = get<HTMLButtonElement>('[data-next]');
-  const track = Array.from(root.querySelectorAll('.lab-stage-track span'));
-  const input: Stage = { name: 'RGB input', shape: '3 × 96 × 96', operation: 'Supply the three normalized color channels.', parameters: 0 };
-  const sequences = Array.from(model.options, option => [input, ...JSON.parse(option.dataset.stages!) as Stage[]]);
-  let step = 0;
-
-  function render(announce = true) {
-    const sequence = sequences[model.selectedIndex];
-    const stage = sequence[step];
-    const total = sequence.reduce((sum, s) => sum + s.parameters, 0);
-    const position = `Stage ${step} of ${sequence.length - 1}`;
-    root.dataset.model = model.value;
-    previous.disabled = step === 0;
-    next.disabled = step === sequence.length - 1;
-    const phase = step === 0 ? 0 : next.disabled ? 2 : 1;
-    track.forEach((node, i) => node.classList.toggle('is-current', i === phase));
-    get('[data-index]').textContent = `${model.selectedOptions[0].text} · ${position}`;
-    get('[data-stage]').textContent = stage.name;
-    get('[data-shape]').textContent = stage.shape;
-    get('[data-op]').textContent = stage.operation;
-    const counts = `${stage.parameters.toLocaleString('en-US')} parameters in this stage. ${total.toLocaleString('en-US')} in the model.`;
-    get('[data-params]').textContent = counts;
-    if (announce) get('[role=status]').textContent = `${model.selectedOptions[0].text}. ${position}. ${stage.name}. ${stage.shape}. ${stage.operation} ${counts}`;
+interface Stage { name:string; shape:string; parameters:number; operation:string }
+export function shapeWalk(root:HTMLElement) {
+  const model=find<HTMLSelectElement>(root,'select');
+  const range=find<HTMLInputElement>(root,'[data-step]');
+  const back=find<HTMLButtonElement>(root,'[data-back]');
+  const next=find<HTMLButtonElement>(root,'[data-next]');
+  const reveal=find<HTMLDetailsElement>(root,'[data-first-match]');
+  const sequences=Array.from(model.options,o => JSON.parse(o.dataset.sequence!) as Stage[]);
+  const networks=all(root,'[data-network]');
+  const bar=find<HTMLProgressElement>(root,'progress');
+  const format=(n:number) => n.toLocaleString('en-GB');
+  function render(speak=true) {
+    const m=model.selectedIndex;
+    const sequence=sequences[m];
+    range.max=String(sequence.length-1);
+    const step=range.valueAsNumber;
+    const stage=sequence[step];
+    range.setAttribute('aria-valuetext',`${stage.name}, step ${step+1} of ${sequence.length}`);
+    networks.forEach((network,i) => { network.hidden=i!==m; });
+    all(networks[m],'.network-stop').forEach((node,i) => node.toggleAttribute('data-active',i===step));
+    root.dataset.model=model.value;
+    find(root,'[data-name]').textContent=stage.name;
+    find(root,'[data-shape]').textContent=stage.shape;
+    find(root,'[data-operation]').textContent=stage.operation;
+    bar.max=sequence.reduce((sum,s) => sum+s.parameters,0);
+    bar.value=sequence.slice(0,step+1).reduce((sum,s) => sum+s.parameters,0);
+    find(root,'[data-count]').textContent=`${format(stage.parameters)} here. ${format(bar.value)} of ${format(bar.max)} so far.`;
+    back.disabled=step===0;
+    next.disabled=step===sequence.length-1;
+    if (speak) announce(root,`${model.selectedOptions[0].text}. ${stage.name}. ${stage.shape}. ${format(bar.value)} parameters so far.`);
   }
-  model.addEventListener('change', () => { step = 0; render(); });
-  previous.addEventListener('click', () => {
-    if (step > 0) step--;
+  function compareStages() {
+    if (!reveal.open) return;
+    model.value='resnet';
+    range.value=reveal.dataset.stepIndex!;
     render();
-    if (previous.disabled) next.focus();
-  });
-  next.addEventListener('click', () => {
-    if (step < sequences[model.selectedIndex].length - 1) step++;
-    render();
-    if (next.disabled) previous.focus();
-  });
-  get('[data-reset]').addEventListener('click', () => {
-    model.selectedIndex = 0;
-    step = 0;
-    render();
+  }
+  reveal.addEventListener('toggle',compareStages);
+  model.addEventListener('change',() => { range.value='0'; render(); });
+  range.addEventListener('input',() => render(false));
+  range.addEventListener('change',() => render());
+  back.addEventListener('click',() => { range.stepDown(); render(); if (back.disabled) next.focus(); });
+  next.addEventListener('click',() => { range.stepUp(); render(); if (next.disabled) back.focus(); });
+  find(root,'[data-reset]').addEventListener('click',() => {
+    reveal.open=false; model.selectedIndex=0; range.value='0'; render();
   });
   render(false);
-  get('[data-work]').hidden = false;
+  if (reveal.open) compareStages();
+  ready(root);
 }
-
-const root = document.querySelector<HTMLElement>('#shape-walk');
-if (root) mount(root);

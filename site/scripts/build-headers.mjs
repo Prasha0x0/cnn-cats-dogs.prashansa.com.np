@@ -1,46 +1,67 @@
-import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
-import { join, relative } from 'node:path';
+import { readFile, readdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'parse5';
 
-const dist = fileURLToPath(new URL('../dist/', import.meta.url));
-const template = await readFile(new URL('../public/_headers', import.meta.url), 'utf8');
-const init = await readFile(new URL('../public/theme-init.js', import.meta.url), 'utf8');
-const hashes = new Set();
-const paths = new Set();
-function inspect(node, source, file) {
-  for (const {name, value} of node.attrs ?? []) {
-    if (name === 'style' || /^on/i.test(name) || /^javascript:/i.test(value.replace(/[\u0000-\u0020]/g,'')))
-      throw Error(file + ': forbidden attribute ' + name);
-  }
-  if (node.tagName === 'style') throw Error(file + ': inline stylesheet');
-  if (node.tagName === 'script' && !node.attrs.some(a => a.name === 'src')) {
-    const loc = node.sourceCodeLocation;
-    const bytes = source.slice(loc.startTag.endOffset, loc.endTag.startOffset);
-    const type = node.attrs.find(a => a.name === 'type')?.value;
-    if (type !== 'application/ld+json' && bytes !== init) throw Error(file + ': unexpected inline script');
-    hashes.add("'sha256-" + createHash('sha256').update(bytes).digest('base64') + "'");
-  }
-  for (const child of node.childNodes ?? []) inspect(child,source,file);
-  if (node.content) inspect(node.content,source,file);
-}
-async function scan(dir) {
-  for (const entry of await readdir(dir, {withFileTypes:true})) {
-    const file = join(dir,entry.name);
-    if (entry.isDirectory()) { if (entry.name !== '_astro') await scan(file); continue; }
-    const path = '/' + relative(dist,file);
-    if (path === '/_headers') continue;
-    paths.add(path.replace(/index\.html$/, ''));
-    if (path.endsWith('.html')) {
-      const source = await readFile(file,'utf8');
-      inspect(parse(source,{sourceCodeLocationInfo:true}),source,file);
+const site = fileURLToPath(new URL('../', import.meta.url));
+const cache = '  Cache-Control: public, max-age=0, must-revalidate';
+
+function inspect(node, source, filename, hashes) {
+  for (const { name, value } of node.attrs ?? []) {
+    if (name === 'style' || /^on/i.test(name) ||
+        /^javascript:/i.test(value.replace(/[\u0000-\u0020]/g, ''))) {
+      throw Error(`${filename}: forbidden attribute ${name}`);
     }
   }
+  if (node.tagName === 'style') throw Error(`${filename}: inline stylesheet`);
+  if (node.tagName === 'script' && !node.attrs.some(attr => attr.name === 'src')) {
+    const type = node.attrs.find(attr => attr.name === 'type')?.value;
+    if (type !== 'application/ld+json') throw Error(`${filename}: inline script`);
+    const { startTag, endTag } = node.sourceCodeLocation;
+    const json = source.slice(startTag.endOffset, endTag.startOffset);
+    JSON.parse(json);
+    hashes.add(`'sha256-${createHash('sha256').update(json).digest('base64')}'`);
+  }
+  for (const child of node.childNodes ?? []) inspect(child, source, filename, hashes);
+  if (node.content) inspect(node.content, source, filename, hashes);
 }
-await scan(dist);
-const revalidate = '  Cache-Control: public, max-age=0, must-revalidate';
-const policy = template.replace(revalidate + '\n','')
-  .replace("script-src 'self';", ["script-src 'self'", ...[...hashes].sort()].join(' ') + ';');
-await writeFile(join(dist,'_headers'), policy + '\n' + [...paths].sort().map(p => p + '\n' + revalidate + '\n').join('\n'));
-console.log('Built headers for ' + paths.size + ' stable paths and ' + hashes.size + ' script hashes.');
+
+export async function buildHeaders(dist, template) {
+  const paths = new Set();
+  const hashes = new Set();
+
+  async function scan(dir) {
+    for (const entry of await readdir(dir, { withFileTypes: true })) {
+      const filename = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (filename !== path.join(dist, '_astro')) await scan(filename);
+      } else if (entry.isFile() && entry.name !== '_headers') {
+        const url = '/' + path.relative(dist, filename).split(path.sep).join('/');
+        paths.add(url.replace(/\/index\.html$/, '/'));
+        if (url.endsWith('.html')) {
+          const source = await readFile(filename, 'utf8');
+          inspect(parse(source, { sourceCodeLocationInfo: true }), source, filename, hashes);
+        }
+      }
+    }
+  }
+
+  await scan(dist);
+  for (const section of ['paper', 'talk']) {
+    const url = `/${section}/cats-and-dogs-${section}.pdf`;
+    if (!paths.has(url)) throw Error(`PDF build did not produce ${url}`);
+  }
+  if (!template.includes(cache + '\n') || !template.includes("script-src 'self';")) {
+    throw Error('Check the cache and script rules in public/_headers.');
+  }
+  const policy = template.replace(cache + '\n', '').replace(
+    "script-src 'self';", ["script-src 'self'", ...[...hashes].sort()].join(' ') + ';',
+  );
+  const rules = [...paths].sort().map(url => `${url}\n${cache}\n`);
+  await writeFile(path.join(dist, '_headers'), [policy, ...rules].join('\n'), 'utf8');
+}
+
+if (import.meta.main) {
+  await buildHeaders(path.join(site, 'dist'), await readFile(path.join(site, 'public/_headers'), 'utf8'));
+}

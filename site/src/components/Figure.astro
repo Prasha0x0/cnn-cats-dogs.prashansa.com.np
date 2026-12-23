@@ -1,44 +1,60 @@
 ---
 import { getImage } from 'astro:assets';
+import PlateLabel from './PlateLabel.astro';
 import { imageRegistry } from '../assets/generated/registry';
-import { figureMeta, trainingLabels, mistakeCases, camCases, links, type FigureId } from '../data/run';
+import { figureMeta, trainingLabels, mistakeCases, camCases, links, models, type FigureId } from '../data/run';
 interface Props { id: FigureId; variant?: string; caption?: string; eager?: boolean; compact?: boolean }
-const {id, variant = 'full', caption, eager = false, compact = false} = Astro.props;
+const { id, variant = 'full', caption, eager = false, compact = false } = Astro.props;
 const meta = figureMeta[id];
 const entries: Readonly<Record<string, ImageMetadata>> = imageRegistry[id];
 const asset = entries[variant];
-if (!asset) throw Error('Unknown variant for figure ' + id + ': ' + variant);
+if (!asset) throw Error(`Unknown figure variant ${id}/${variant}`);
 const index = Number(variant.split('-')[1]) - 1;
 let alt = meta.alt;
 let detail = '';
-if (id === 1 && variant !== 'full') {
-  alt = 'Training view at row ' + (1 + Math.floor(index/8)) + ', column ' + (index%8 + 1) + '. Folder label: ' + trainingLabels[index] + '.';
-} else if (id === 2 && variant !== 'full') {
-  alt = (variant === 'loss' ? 'Loss' : 'Accuracy') + ' by epoch for training and validation.';
-} else if (id === 4 && variant !== 'full') {
-  const item = mistakeCases[index];
-  alt = item.observation + ' Full resized view before the center crop.';
-  detail = 'Tile ' + item.column + '. Actual ' + item.actual + '. Predicted ' + item.predicted + ', ' + item.score + '% rounded.';
-} else if (id === 5 && variant !== 'full') {
-  const item = camCases[index];
-  const overlay = variant.startsWith('overlay-');
-  alt = (overlay ? 'Bottom row, saved overlay' : 'Top row, test crop') + ', column ' + item.column + '. Actual ' + item.actual + '.';
-  detail = alt + ' Predicted ' + item.predicted + ', ' + item.score + '% rounded.' + (overlay ? ' ' + item.observation : '');
+let context = meta.caption;
+
+if (id === 4 || id === 5) {
+  const rule = 'For the published figures, the script chose ResNet18 because it had the higher rounded test accuracy.';
+  context = id === 4
+    ? `${rule} The strip shows the ${mistakeCases.length} highest probabilities among its ${models[1].errors} errors. The script ranked them before rounding. Each photo shows the full resized square before the centre crop.`
+    : `${rule} The top row shows the first ${camCases.length} test crops in order. The bottom row shows the saved overlays. Each overlay has its own colour scale. The displayed probabilities are rounded.`;
 }
-const widths = [...new Set([320,640,960,1440,asset.width].filter(n => n <= asset.width))];
-const sizes = '(max-width: 991px) calc(100vw - 32px), ' + Math.min(asset.width,960) + 'px';
-const options = {src:asset, widths, sizes};
-const lossless = id === 2 || id === 3 || id === 5;
+
+if (variant !== 'full') {
+  if (id === 1) {
+    detail = `Row ${1 + Math.floor(index / 8)}, column ${index % 8 + 1}. Folder label ${trainingLabels[index]}.`;
+    alt = `Training crop. ${detail}`;
+  } else if (id === 2) {
+    alt = `${variant === 'loss' ? 'Loss' : 'Accuracy'} by epoch for training and validation.`;
+  } else if (id === 4 || id === 5) {
+    const item = id === 4 ? mistakeCases[index] : camCases[index];
+    const overlay = id === 5 && variant.startsWith('overlay-');
+    detail = `${id === 4 ? 'Tile' : 'Column'} ${item.column}. Folder label ${item.actual}. ResNet18 predicted ${item.predicted}. Its probability rounded to ${item.score}%.`;
+    const view = id === 4 ? 'Full resized photo before the centre crop' : overlay ? 'Saved Grad-CAM overlay' : 'Test crop';
+    alt = `${view}. ${detail}`;
+    if (overlay) detail += ` ${item.observation}`;
+  }
+}
+
+const widths = [...new Set([320,640,960,1180,1440,asset.width].filter(n => n <= asset.width))].sort((a,b) => a-b);
+const sizes = `(max-width: 719px) calc(100vw - 40px), min(${Math.min(asset.width,1180)}px, 90vw)`;
+const options = {src: asset, widths, sizes};
 const webp = await getImage({...options, format:'webp'});
-const avif = lossless ? null : await getImage({...options, format:'avif'});
+const avif = id === 1 || id === 4 ? await getImage({...options, format:'avif'}) : null;
 ---
-<figure class:list={['evidence-figure',{ 'figure-detail': variant !== 'full' }]}>
+<figure class:list={['evidence-figure', { 'figure-detail': variant !== 'full' }]}>
   <picture>
     {avif && <source type="image/avif" srcset={avif.srcSet.attribute} sizes={sizes}/>}
     <source type="image/webp" srcset={webp.srcSet.attribute} sizes={sizes}/>
-    <img src={asset.src} width={asset.width} height={asset.height} alt={alt} loading={eager ? 'eager' : 'lazy'} fetchpriority={eager ? 'high' : undefined} decoding="async"/>
+    <img src={asset.src} width={asset.width} height={asset.height} alt={alt}
+      loading={eager ? 'eager' : 'lazy'} fetchpriority={eager ? 'high' : undefined} decoding="async"/>
   </picture>
-  {compact ? <figcaption><a href={meta.original}>{caption ?? ('Fig. ' + id + '. ' + meta.title)}</a></figcaption> : <figcaption><strong>Fig. {id}. {meta.title}.</strong> {detail} {id === 1 && variant !== 'full' && alt} {caption} {meta.caption}
-    <span class="figure-links"><a href={meta.original}>Open original figure</a>{meta.photo && <a href={links.dataset}>Photos from Microsoft Cats and Dogs, via Kaggle</a>}</span>
-  </figcaption>}
+  <figcaption>
+    <PlateLabel number={id} title={meta.title}/>
+    {detail && <span>{detail}</span>}
+    {caption && <span>{caption}</span>}
+    {!compact && <span>{context}</span>}
+    <span class="figure-credit"><a href={meta.original}>Original figure</a>{meta.photo && <> · Photos: <a href={links.dataset}>Microsoft Cats and Dogs, via Kaggle</a></>}</span>
+  </figcaption>
 </figure>

@@ -1,0 +1,125 @@
+---
+import Act from './Act.astro';
+import { camCases, figureMeta, links, models, run, stages } from '../../data/run';
+import '../../styles/journey.css';
+
+const source = camCases[0];
+const pixels = run.imgSize ** 2;
+const channels = run.normalization.mean.length;
+const count = (n: number) => n.toLocaleString('en-US');
+const blocks = stages.scratch.slice(0, -1).map(stage => {
+  const [maps, height, width] = stage.shape.split('×').map(Number);
+  return { ...stage, maps, shown: pixels / (height * width), height, width };
+});
+const last = blocks[blocks.length - 1]!;
+const lines = [
+  'Find edges with example filters',
+  'Combine the first filter responses',
+  'Combine responses across more maps',
+  `Show all ${last.maps} example maps`,
+];
+const stops = [
+  ['start', 'Cat or dog?'], ['one-photo', 'One photo'], ['blocks', 'The blocks'],
+  ['scores', 'Class scores'], ['answers', 'Test answers'], ['look', 'Grad-CAM'],
+];
+---
+<div class="j-journey" id="journey">
+  <div class="j-world" aria-hidden="true">
+    <div class="j-stills"></div>
+    <canvas aria-hidden="true"></canvas>
+    <div class="j-labels"></div>
+  </div>
+  <div class="j-scrim" aria-hidden="true"></div>
+  <nav class="j-path" aria-label="Photo journey">
+    {stops.map(([id, name]) => <a href={`#${id}`} data-stop={id}><span>{name}</span></a>)}
+  </nav>
+
+  <Act id="start" states={['pets', 'photo']}>
+    <p class="j-kicker">A test of two image classifiers</p>
+    <h1 id="title-start">Cat or dog?</h1>
+    <p class="j-lead">One model learned from scratch. The other had already learned from more than a million other images. Both took the same test: {run.split.test} cat and dog photos.</p>
+    <div class="j-actions">
+      <a href="#one-photo">Follow one photo</a>
+      <a href="/paper/">Read the paper</a>
+    </div>
+    <p class="j-note">Next, follow a real test photo.</p>
+    <div class="j-controls" hidden>
+      <label for="j-form">Pets to photo</label>
+      <input id="j-form" type="range" min="0" max="100" value="0" step="1" />
+      <button type="button" data-replay>Replay</button>
+    </div>
+  </Act>
+
+  <Act id="one-photo" states={['photo']}>
+    <p class="j-kicker">The input crop</p>
+    <h2 id="title-one-photo">Would you call this a dog?</h2>
+    <p class="j-lead">Each point represents one pixel in this {run.imgSize} × {run.imgSize} view. Each pixel has a red, green and blue value. That gives the model {count(channels * pixels)} numbers.</p>
+    <p>The folder label is {source.actual}.</p>
+    <p class="j-note">We took the colours from <a href={figureMeta[5].original}>Fig. {figureMeta[5].id}, column {source.column}</a>. A printed caption covered 117 pixels near the bottom, so we filled them from the rows above.</p>
+    <p class="j-credit"><a href={links.dataset}>Photo from Microsoft Cats and Dogs, via Kaggle</a></p>
+  </Act>
+
+  <Act id="blocks" states={blocks.map((_, i) => `block${i + 1}`)}>
+    <p class="j-kicker">Illustration of the scratch CNN</p>
+    <h2 id="title-blocks">
+      <span class="j-block-intro">{lines[0]}</span>
+      {lines.map(line => <span data-step-heading hidden>{line}</span>)}
+    </h2>
+    <p data-filter-intro>The map sizes come from our model. Example filters create the patterns you see here.</p>
+    <div class="j-progress" role="group" aria-label="Choose a network block" hidden>
+      {blocks.map((b, i) => <button type="button" data-step={i} aria-label={`Show ${b.name}`} aria-pressed="false">{b.name}</button>)}
+    </div>
+    <ol class="j-blocks" aria-label="Block shapes">
+      {blocks.map((b, i) => <li data-block>
+        <strong>{b.name}</strong> has {b.maps} maps of {b.width} × {b.height}.
+        {b.shown === b.maps
+          ? ` The points show all ${b.width * b.height} positions in each of the ${b.maps} example maps.`
+          : ` The points show ${b.shown} example maps.`}
+        {i > 0 && <span class="j-no-script-line">{lines[i]}.</span>}
+      </li>)}
+    </ol>
+    <div class="j-count">
+      <strong>{count(pixels)} points</strong>
+      <p>{blocks.map((b, i) => <span data-term>
+        {i > 0 && <span class="j-equals"> = </span>}
+        <span>{b.shown} × {b.height} × {b.width}</span>
+      </span>)}</p>
+    </div>
+    <details class="j-method">
+      <summary>Why use example filters?</summary>
+      <p>SimpleCNN is a convolutional neural network trained from scratch. The training script saved the weights during the run. The published archive contains neither weights file, so the scene uses fixed example filters.</p>
+    </details>
+  </Act>
+
+  <Act id="scores" states={['pooled', 'scores']}>
+    <p class="j-kicker">How the scratch CNN scores a photo</p>
+    <h2 id="title-scores">One number per map</h2>
+    <p class="j-lead">Take the average of each of the {last.maps} maps. The last layer combines the averages into two raw class scores. The larger score gives the answer.</p>
+    <p>The two shapes stand for the two possible answers. Their sizes do not show this model’s scores for the dog.</p>
+    <p class="j-note">The published archive gives no SimpleCNN scores for this dog.</p>
+  </Act>
+
+  <Act id="answers" states={['answers']}>
+    <p class="j-kicker">The published test</p>
+    <h2 id="title-answers">ResNet18 got {run.netGain} more answers right</h2>
+    <table class="j-results">
+      <caption class="j-sr">Correct answers on the same test photos</caption>
+      <thead><tr><th scope="col">Model</th><th scope="col">Correct answers</th></tr></thead>
+      <tbody>{models.map(model => <tr data-model={model.id}
+        data-answer-label={`${model.name} · ${model.correct} of ${model.total}`}>
+        <th scope="row">{model.name}</th>
+        <td><strong>{model.correct}</strong> of {model.total}</td>
+      </tr>)}</tbody>
+    </table>
+    <p>One dot per answer. One split, one seed.</p>
+  </Act>
+
+  <Act id="look" states={['photo', 'relief']}>
+    <p class="j-kicker">ResNet18 result for this photo</p>
+    <h2 id="title-look">ResNet18 called this dog a cat</h2>
+    <p class="j-lead">Its {source.predicted} score was {source.score}%, rounded. High ground marks a stronger link to the {source.predicted} score. The highest patch lies to the right of the dog.</p>
+    <p class="j-note">The percentage is the model’s probability. Grad-CAM uses the raw {source.predicted} score. We estimated the {run.cam.side} × {run.cam.side} map from the colours in the <a href={figureMeta[5].original}>saved figure</a>.</p>
+    <a class="j-next" href="#sheet">Read the evidence <span aria-hidden="true">↓</span></a>
+  </Act>
+</div>
+<script src="../../scripts/journey.ts"></script>

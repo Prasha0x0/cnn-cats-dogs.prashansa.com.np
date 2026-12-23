@@ -1,23 +1,40 @@
 ---
+import Stage from './Stage.astro';
 import { imageRegistry } from '../../assets/generated/registry';
-const panels = [
-  { key: 'loss', label: 'Loss', summary: 'The vertical axis shows cross-entropy loss. Lower values mean a smaller penalty. Scratch validation loss rises at epoch two, then generally falls.' },
-  { key: 'accuracy', label: 'Accuracy', summary: 'The vertical axis shows the fraction of correct answers. Higher values mean more correct answers. Scratch validation accuracy dips at epoch two, then generally rises.' },
+import { figureMeta, models } from '../../data/run';
+const plots=imageRegistry[2];
+const panels=[
+  {image:plots.loss,name:'Loss',reading:'Validation loss rose',alt:'Scratch validation loss rises from epoch one to epoch two, then generally falls.'},
+  {image:plots.accuracy,name:'Accuracy',reading:'Validation accuracy fell',alt:'Scratch validation accuracy dips at epoch two, then generally rises.'}
+];
+const steps=[
+  ['Read the scales','An epoch is one pass through the training set. Read epochs across the bottom. Read cross-entropy loss up the side. Lower loss means a smaller penalty.','axes'],
+  ['Find the rise','Follow the solid blue line from epoch one to epoch two. The scratch CNN gave the validation photos a larger average penalty.','early'],
+  ['Find the dip','At epoch two, the solid blue loss line rises and the solid blue accuracy line falls. The scratch CNN got fewer validation labels right.','pair'],
+  ['Compare the runs',`The ochre ResNet18 lines end at epoch ${models[1].epochs}. The blue scratch CNN lines continue to epoch ${models[0].epochs}. Higher accuracy means more correct answers.`,'short']
 ] as const;
-const first = imageRegistry[2].loss;
 ---
-<section class="lab-card" id="curves" aria-labelledby="curves-title">
-  <h2 id="curves-title">Inspect the learning curves</h2>
-  <p class="lab-lead">Follow the solid blue line to the second epoch. The scratch model made less accurate predictions on the validation photos at this point.</p>
-  <div class="lab-controls" data-work hidden role="group" aria-label="Chart panel">
-    {panels.map(({key, label, summary}, i) => <button type="button" data-panel={label} data-src={imageRegistry[2][key].src} data-width={imageRegistry[2][key].width} data-height={imageRegistry[2][key].height} data-summary={summary} aria-pressed={i === 0 ? 'true' : 'false'}>{label}</button>)}
-    <button type="button" data-reset>Reset chart</button>
+<Stage id="curves" plate="Plate 06 / Training record" title="Read the lines" goal="Follow four regions of the saved plot to see what changed during training." challenge="At epoch two, did validation loss and accuracy move in the same direction?">
+  <div slot="visual">
+    <div class="curve-panels">
+      {panels.map((panel,i) => <figure data-panel-index={i}>
+        <div class="lab-plot">
+          <img src={panel.image.src} width={panel.image.width} height={panel.image.height} loading="lazy" alt={panel.alt} />
+          <span data-interactive class="lab-highlight" aria-hidden="true" hidden></span>
+          <span class="epoch-line" aria-hidden="true" hidden><span>Epoch 2</span></span>
+        </div>
+        <figcaption><strong data-panel-caption>{panel.name}</strong></figcaption>
+      </figure>)}
+    </div>
+    <p class="lab-caption">Blue shows the scratch CNN. Ochre shows ResNet18. Dashed lines show the training set. Solid lines show the validation set.</p>
+    <div class="lab-buttons" data-interactive><button data-guide-back>Previous</button><button data-guide-next>Next step</button></div>
   </div>
-  <figure>
-    <img class="lab-curve" src={first.src} width={first.width} height={first.height} alt={panels[0].summary} loading="lazy" />
-    <figcaption><strong>Fig. 2.</strong> <span data-summary>{panels[0].summary}</span> The horizontal axis shows epochs. Blue is the scratch CNN. Ochre is ResNet18. Dashed lines show training. Solid lines show validation. <a href="/originals/training_curves.png">Open original figure</a>.</figcaption>
-  </figure>
-  <p class="lab-note"><strong>For ML students.</strong> The scratch CNN ran for ten epochs and ResNet18 for three. The trainer saved weights when validation accuracy reached a new high. The repository contains the plot. The numeric history and the selected epoch are unavailable.</p>
-  <p role="status" class="lab-status"></p>
-</section>
-<script src="../../scripts/lab/curve-viewer.ts"></script>
+  <div class="curve-guide">
+    {steps.map(([title,copy,region],i) => <div data-guide-step data-region={region}>
+      <button data-interactive>0{i+1} · {title}</button><p>{copy}</p>
+    </div>)}
+    <button data-reset data-interactive>Reset</button>
+  </div>
+  <p slot="note">Find the highest point on each solid validation accuracy line. If several epochs share that accuracy, the trainer keeps the first. The repository contains the plot. It does not give the numeric histories or the selected epochs.</p>
+  <p slot="credit">Fig. 2. <a href={figureMeta[2].original}>Open the original two-panel figure</a>.</p>
+</Stage>

@@ -1,4 +1,4 @@
-# datasets and model weights stay out of git (download them, see each README)
+# Downloaded datasets and local training weights
 data/
 */data/
 *.pt
@@ -7,6 +7,7 @@ data/
 venv/
 .venv/
 __pycache__/
+.pytest_cache/
 .ipynb_checkpoints/
 run.log
 .env
@@ -16,3 +17,9 @@ run.log
 /site/dist/
 /site/.astro/
 /site/.wrangler/
+
+# Published scene and run data
+!/site/src/data/
+!/site/src/data/*.json
+!/site/src/assets/scene/
+!/site/src/assets/scene/**

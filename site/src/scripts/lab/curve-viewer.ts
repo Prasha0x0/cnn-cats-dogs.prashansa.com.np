@@ -1,33 +1,39 @@
-export {};
+import { all, announce, find, ready } from './shared';
 
-function mount(root: HTMLElement) {
-  const buttons = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-panel]'));
-  const img = root.querySelector('img')!;
-  const summary = root.querySelector<HTMLElement>('[data-summary]:not(button)')!;
-  const status = root.querySelector<HTMLElement>('[role=status]')!;
-  let version = 0;
-  async function show(button: HTMLButtonElement) {
-    const token = ++version;
-    const panel = new Image();
-    panel.src = button.dataset.src!;
-    try {
-      await panel.decode();
-      if (token !== version) return;
-      img.width = Number(button.dataset.width);
-      img.height = Number(button.dataset.height);
-      img.src = panel.src;
-      img.alt = button.dataset.summary!;
-      summary.textContent = img.alt;
-      buttons.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
-      status.textContent = `${button.dataset.panel} panel. ${img.alt}`;
-    } catch {
-      if (token === version) status.textContent = 'This chart panel could not be opened.';
-    }
+export function curveViewer(root:HTMLElement) {
+  const steps=all(root,'[data-guide-step]');
+  const panels=all(root,'[data-panel-index]');
+  const container=find(root,'.curve-panels');
+  const back=find<HTMLButtonElement>(root,'[data-guide-back]');
+  const next=find<HTMLButtonElement>(root,'[data-guide-next]');
+  let current=0;
+
+  function show(index:number,speak=true) {
+    current=index;
+    const region=steps[index].dataset.region!;
+    const paired=region==='pair';
+    root.dataset.region=region;
+    container.classList.toggle('curve-pair',paired);
+    panels.forEach((panel,i) => {
+      panel.hidden=!paired && i!==(region==='short'?1:0);
+      find(panel,'.epoch-line').hidden=!paired;
+      find(panel,'.lab-highlight').hidden=paired || panel.hidden;
+      find(panel,'[data-panel-caption]').textContent=paired
+        ? `Solid blue · ${i===0?'Validation loss rose':'Validation accuracy fell'}`
+        : i===0?'Loss':'Accuracy';
+    });
+    steps.forEach((step,i) => {
+      find(step,'button').setAttribute('aria-pressed',String(i===index));
+      find(step,'p').hidden=i!==index;
+    });
+    back.disabled=index===0;
+    next.disabled=index===steps.length-1;
+    if (speak) announce(root,`Step ${index+1}. ${find(steps[index],'p').textContent}`);
   }
-  buttons.forEach(button => button.addEventListener('click', () => void show(button)));
-  root.querySelector('[data-reset]')!.addEventListener('click', () => void show(buttons[0]));
-  root.querySelector<HTMLElement>('[data-work]')!.hidden = false;
+  steps.forEach((step,i) => find(step,'button').addEventListener('click',() => show(i)));
+  back.addEventListener('click',() => { show(current-1); if (back.disabled) next.focus(); });
+  next.addEventListener('click',() => { show(current+1); if (next.disabled) back.focus(); });
+  find(root,'[data-reset]').addEventListener('click',() => show(0));
+  show(0,false);
+  ready(root);
 }
-
-const root = document.querySelector<HTMLElement>('#curves');
-if (root) mount(root);
