@@ -4,7 +4,10 @@ import { stateNames, type FilmFrame } from './film-timeline';
 
 export interface FilmState {
   xyz: Float32Array;
+  /** Colours that read on light paper. */
   rgba: Uint8Array;
+  /** The original colours, made for a dark ground. */
+  night: Uint8Array;
   diameter: number;
   square: number;
 }
@@ -22,16 +25,18 @@ export interface FilmQuality {
 }
 export interface FilmOptions {
   quality: FilmQuality;
+  night: boolean;
   onTooSlow(): void;
   gl?: WebGL2RenderingContext;
 }
 export interface FilmStage {
   resize(): void;
+  setNight(night: boolean): void;
   draw(frame: FilmFrame, force?: boolean): void;
   dispose(): void;
 }
 
-export const paper = '#f8f4ea';
+export const ground = (night: boolean) => night ? '#141a21' : '#f8f4ea';
 export const eye = 6;
 export function sceneScale(w: number, h: number, v: FilmFrame['camera']) {
   return Math.min(w / v.width, h / v.height) * v.zoom;
@@ -91,7 +96,9 @@ async function decode(): Promise<FilmData> {
     const rgba = new Uint8Array(bytes, base + n * 6, n * 4).slice();
     const block = s >= 2 && s <= 5;
     const diameter = block ? .0305 : entry.point * (s === 0 ? 1.18 : 1);
-    states.push({ xyz, rgba, square: Number(s === 1 || s === 9), diameter });
+    // The pets, the photo, the two heads and the relief look the same in both themes.
+    const night = block || s === 6 || s === 8 ? rgba.slice() : rgba;
+    states.push({ xyz, rgba, night, square: Number(s === 1 || s === 9), diameter });
     for (let i = 0; i < n; i++) {
       const p = i * 3, c = i * 4;
       for (let axis = 0; axis < 3; axis++) {
@@ -107,7 +114,7 @@ async function decode(): Promise<FilmData> {
       }
       if (block || s === 6) {
         inkResponse(rgba, c);
-        if (block) rgba[c + 3] = 121 + .15 * rgba[c + 3]!;
+        if (block) rgba[c + 3] = night[c + 3] = 121 + .15 * rgba[c + 3]!;
       } else if (s === 8) {
         const r = rgba[c]!, g = rgba[c + 1]!, b = rgba[c + 2]!;
         const wrong = r > 1.55 * g, amber = r > b;
