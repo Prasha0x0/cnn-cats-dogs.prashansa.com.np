@@ -3,19 +3,32 @@ import { models, type ModelId } from "../../data/run";
 interface Props { model: ModelId }
 const data = models.find(m => m.id === Astro.props.model)!;
 const columns = 40;
-const rows = Math.ceil(data.total / columns);
+const pitch = 12;
+const width = columns * pitch;
+const rightRows = Math.ceil(data.correct / columns);
+const wrongRows = Math.ceil(data.errors / columns);
+const separation = pitch;
+const wrongTop = rightRows * pitch + separation;
+const height = wrongTop + wrongRows * pitch;
+const x = (i: number) => (i % columns + 0.5) * pitch;
+const y = (i: number) => (Math.floor(i / columns) + 0.5) * pitch;
 ---
 <figure class:list={["answer-field", data.id]}>
-  <h3>{data.name}</h3>
-  <p><strong>{data.percent.toFixed(1)}%</strong> · {data.correct} right · {data.errors} wrong</p>
-  <svg viewBox={`0 0 ${columns * 10} ${rows * 10}`} role="img" aria-label={`${data.total} test answers. ${data.correct} filled circles for correct answers and ${data.errors} crosses for errors.`}>
-    {Array.from({length: data.total}, (_, i) => {
-      const x = i % columns * 10 + 5;
-      const y = Math.floor(i / columns) * 10 + 5;
-      return i < data.correct ? <circle cx={x} cy={y} r="3.25" /> :
-        <path d={`M${x - 2.6} ${y - 2.6}l5.2 5.2m0 -5.2l-5.2 5.2`} />;
-    })}
+  <header class="answer-head">
+    <b class="value">{data.correct}</b>
+    <div><h3>{data.name}</h3><p>right out of {data.total}</p></div>
+  </header>
+  <svg class="answer-marks" viewBox={`0 0 ${width} ${height}`} role="img"
+    aria-label={`${data.correct} filled circles for right answers. Below them, ${data.errors} brick crosses for errors.`}>
+    {Array.from({length: data.correct}, (_, i) => <circle cx={x(i)} cy={y(i)} r="4.55" />)}
+    {Array.from({length: data.errors}, (_, i) =>
+      <path d={`M${x(i) - 3.8} ${wrongTop + y(i) - 3.8}l7.6 7.6m0 -7.6l-7.6 7.6`} />)}
   </svg>
-  <svg viewBox="0 0 100 2" aria-hidden="true"><rect width="100" height="2" fill="#e0e4e6"/><rect class="accuracy-fill" width={100 * data.accuracy} height="2"/></svg>
-  <figcaption>Accuracy · 0 to 100%</figcaption>
+  <div class="answer-summary">
+    <p><strong>{data.percent.toFixed(1)}% correct</strong><span>{data.errors} errors</span></p>
+    <svg viewBox="0 0 100 1.35" aria-hidden="true">
+      <rect width="100" height="1.35" fill="#d4dadc" />
+      <rect class="accuracy-fill" width={data.accuracy * 100} height="1.35" />
+    </svg>
+  </div>
 </figure>

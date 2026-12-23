@@ -1,4 +1,4 @@
-import { camCases, models, run } from "./run";
+import { camCases, mistakeCases, models, run, stages } from "./run.ts";
 
 export interface TalkSlide {
   id: string;
@@ -43,6 +43,9 @@ function slide(
 }
 
 const [scratch, resnet] = models;
+const pixels = (run.imgSize ** 2).toLocaleString("en-GB");
+const lastShape = stages.scratch[3].shape.split(" × ").map(Number);
+const values = lastShape.reduce((a, b) => a * b, 1).toLocaleString("en-GB");
 
 export const slides = [
   slide("cat-or-dog", "Two models learned to tell cats from dogs", "data", "one-photo",
@@ -57,7 +60,7 @@ export const slides = [
   slide("split", "Only the training photos changed the weights", "data", "split",
     "Seed 42 controls the shuffle. The run used 2,000 candidates from each class. All 4,000 selected files decoded. Both models used the same split and transforms.",
     "The script splits by file without grouping, a duplicate check or stratification. Related photos could land in different sets. The repository has no split manifest. The training preview uses folder labels. Its third tile in the top row looks dog-like despite its Cat label."),
-  slide("filters", "Smaller maps hold more kinds of features", "methods", "filters",
+  slide("filters", `${pixels} pixels in, ${values} feature values out`, "methods", "filters",
     "A learned filter responds to a local pattern. Each block applies two 3 × 3 convolutions. Batch normalisation and ReLU follow each convolution. Max pooling then shrinks the map.",
     "After four blocks, average pooling gives one value per channel. During training the head uses dropout at 0.4. A linear layer gives the two class scores. SimpleCNN has 1,174,690 trainable parameters."),
   slide("transfer", "ResNet18 updated its ImageNet features", "methods", "models",
@@ -75,8 +78,8 @@ export const slides = [
   slide("matrix", "ResNet18 called fewer dogs cats", "results", "errors",
     "Each Dog row adds to 293. Read across for actual dogs. The scratch CNN called 90 dogs cats and 203 dogs dogs. ResNet18 called 14 dogs cats and 279 dogs dogs.",
     "Read down the Dog column for all predictions of Dog. Dog precision is 203/262 for the scratch CNN and 279/299 for ResNet18. Dog recall uses 293 as its denominator for each model. The original figure scales the two blue panels separately."),
-  slide("mistakes", "Two wrong Dog scores rounded to 100%", "results", "limits",
-    "These come from the eight highest-scoring ResNet18 errors among 34 errors. The script sorts by maximum softmax score before rounding. Both shown scores round to 100%.",
+  slide("mistakes", `This cat received a Dog score that rounds to ${mistakeCases[1].score}%`, "results", "limits",
+    "The first two tiles are the highest-scoring ResNet18 errors among 34 errors. The script sorts by maximum softmax score before rounding. Both scores round to 100%. This slide shows the second tile.",
     "The gallery shows full resized squares. The model evaluated centre crops. A detail near an edge could fall outside that crop. The gallery model was chosen using rounded test accuracy."),
   slide("make-map", "Grad-CAM traces one predicted class score", "paper-grad-cam", "look",
     "Start from the predicted class logit. Record activations and gradients at resnet.layer4. Average each channel's gradient over space to get one weight per channel.",
@@ -84,7 +87,7 @@ export const slides = [
   slide("warm-patch", "The warmest patch lies beside the dog", "paper-grad-cam", "look",
     `Return to column 1. The folder label says Dog. ResNet18 picked Cat. Its softmax score for Cat rounds to ${camCases[0].score}%. The warmest region lies in the background to the right.`,
     "The overlay shows a region associated with the Cat score. The 3 × 3 grid limits the detail we can locate. Each image has its own colour scale, so the same colour can represent different values in different images. A controlled change to the input would be needed to test a cause. Rounded test accuracy selected ResNet18 for this gallery."),
-  slide("two-crops", "The same Cat score can explain different regions", "paper-grad-cam", "look",
+  slide("two-crops", "Both maps trace Cat, with different warm regions", "paper-grad-cam", "look",
     "These are consecutive test items in the saved figure. Each pair contains the evaluated input and its saved overlay. Column 2 has folder label Cat and predicted class Cat. Its displayed score rounds to 100%.",
     "Both maps target the predicted Cat logit. Each map has its own scale. A brighter patch in one photo cannot establish a larger absolute effect than a patch in another. This gallery shows ResNet18, selected by rounded test accuracy."),
   slide("scope", "The gap measures two complete training recipes", "limitations", "limits",

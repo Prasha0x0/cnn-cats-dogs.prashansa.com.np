@@ -4,7 +4,8 @@ import { withBrowser } from './preview.mjs';
 
 const folder = new URL('../src/assets/scene/posters/', import.meta.url);
 const states = ['pets', 'photo', 'block1', 'block2', 'block3', 'block4', 'scores', 'answers', 'relief'];
-const sizes = { wide: { width: 1600, height: 900 }, tall: { width: 900, height: 1200 } };
+// The tall posters use the phone layout, where the scene sits above the text.
+const sizes = { wide: { width: 1600, height: 900 }, tall: { width: 390, height: 844, scale: 2 } };
 
 async function encode(png, name) {
   for (const quality of [90, 84, 76, 66, 56, 46, 36, 26, 16, 8, 1]) {
@@ -17,12 +18,11 @@ async function encode(png, name) {
 await mkdir(folder, { recursive: true });
 await withBrowser(async (origin, browser) => {
   const files = new Map();
-  for (const [shape, viewport] of Object.entries(sizes)) {
-    const page = await browser.newPage({ viewport, deviceScaleFactor: 1, bypassCSP: true });
+  for (const [shape, { scale = 1, ...viewport }] of Object.entries(sizes)) {
+    const page = await browser.newPage({ viewport, deviceScaleFactor: scale, bypassCSP: true });
     try {
       await page.goto(`${origin}/?shoot`);
-      await page.waitForFunction(async () => Boolean(window.__scene?.ready && (await window.__scene.ready) !== false),
-        null, { timeout: 60000 });
+      await page.waitForFunction(() => window.__scene?.ready === true, null, { timeout: 60000 });
       await page.addStyleTag({ content: `
         body * { visibility: hidden !important; }
         canvas { visibility: visible !important; }

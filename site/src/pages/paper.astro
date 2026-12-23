@@ -65,7 +65,8 @@ const bib = `@misc{tuladhar2026catsdogs,
 <Base title={title} description="Methods, exact test counts, Grad-CAM equations and reproduction details for two PyTorch pet classifiers on one split." route="/paper/">
   <article class="paper-reader">
     <header class="paper-front">
-      <p class="paper-kicker">Reader edition</p><h1>{title}</h1>
+      <p class="paper-kicker">Reader edition</p>
+      <h1><span>Cats vs dogs</span><span>A scratch CNN and ResNet18 transfer learning</span></h1>
       <p class="paper-subtitle">Grad-CAM and image classification in PyTorch</p>
       <p class="paper-byline"><a href={links.author}>Prashansa Tuladhar</a> · <time datetime="2026-12-11">11 December 2026</time> · Snapshot <code>{rev}</code></p>
       <nav class="paper-nav" aria-label="Reader links"><a href="/paper/cats-and-dogs-paper.pdf" download>Download paper PDF ↓</a><a href="/talk/">View the talk</a><a href={links.repo}>Project code</a><a href="#contents">Contents</a></nav>
@@ -74,8 +75,8 @@ const bib = `@misc{tuladhar2026catsdogs,
       <h2>Abstract</h2>
       <p>We compared two ways to learn the Cat and Dog folder labels. We used {fmt(run.imagesUsed)} photos and held out {run.split.test} for the final test. The scratch CNN got {scratch.correct} right. ResNet18 started with ImageNet weights and got {resnet.correct} right after fine-tuning. We examine class counts, wrong answers and {camCases.length} saved Grad-CAM examples. The comparison covers one split and one seed. Several training settings changed together.</p>
       <dl class="paper-numbers">
-        {models.map(m => <div class={m.id}><dt>{m.name}</dt><dd>{m.percent.toFixed(1)}%</dd><small>{m.correct} of {m.total} correct</small></div>)}
-        <div><dt>Net difference</dt><dd>+{run.netGain}</dd><small>correct answers</small></div>
+        {models.map(m => <div class={m.id}><dt>{m.name}</dt><dd><b>{m.percent.toFixed(1)}%</b><small>{m.correct} of {m.total} correct</small></dd></div>)}
+        <div><dt>Net difference</dt><dd><b>+{run.netGain}</b><small>correct answers</small></dd></div>
       </dl>
     </section>
     <nav id="contents" class="paper-contents" aria-label="Paper contents"><strong>Contents</strong>
@@ -171,6 +172,11 @@ const bib = `@misc{tuladhar2026catsdogs,
       <p>From the repository root, run the published settings with a fresh output directory. Choose an unused directory name for each repeat.</p>
       <pre aria-label="Reproduction command"><code>{command}</code></pre>
       <p>Expect {fmt(run.imagesUsed)} images, {run.brokenFilesSkipped} skipped and split sizes of {fmt(run.split.train)}, {run.split.val} and {run.split.test} with the published inputs. The script saves the metrics, figures and best weights. Compare your results with the <a href={links.outputs}>archived outputs</a>. The defaults use all eligible files, a {defaults.imgSize}-pixel input, {defaults.epochsCnn} scratch epochs, {defaults.epochsResnet} ResNet18 epochs, batch size {defaults.batchSize} and the <code>{defaults.out}</code> directory.</p>
+      <aside class="repeat-note" aria-labelledby="repeat-title">
+        <h3 id="repeat-title">Independent repeat · <time datetime="2026-12-23">23 December 2026</time></h3>
+        <p>A second full run used the published settings on a CPU machine with a new download of the dataset. One of the 4,000 candidate files was unreadable. The split contained 2,799 training, 599 validation and 601 test photos.</p>
+        <p>Test accuracy was <strong>0.7354 for SimpleCNN</strong> and <strong>0.9484 for ResNet18</strong>. This repeat used the same seed and one split. It does not measure the spread.</p>
+      </aside>
       <p>The script chooses CUDA when available and CPU otherwise. It previews a shuffled training batch before model initialisation. Training the CNN first also advances the random state before ResNet18 training. The script does not enforce deterministic algorithms. Library versions and CUDA kernels can change the result.</p>
       <h3>Reproducibility checklist</h3>
       <dl class="paper-records">

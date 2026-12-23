@@ -48,9 +48,6 @@ const avif = id === 1 || id === 4 ? await getImage({...options, format:'avif'}) 
     {detail && <span>{detail}</span>}
     {caption && <span>{caption}</span>}
     {!compact && <span>{meta.caption}</span>}
-    <span class="figure-links">
-      <a href={meta.original}>Original figure</a>
-      {meta.photo && <a href={links.dataset}>Photos from Microsoft Cats and Dogs, via Kaggle</a>}
-    </span>
+    <span class="figure-credit"><a href={meta.original}>Original figure</a>{meta.photo && <> · Photos: <a href={links.dataset}>Microsoft Cats and Dogs, via Kaggle</a></>}</span>
   </figcaption>
 </figure>

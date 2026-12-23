@@ -3,46 +3,43 @@ import Stage from './Stage.astro';
 import PhotoCredit from './PhotoCredit.astro';
 import { run } from '../../data/run';
 import { imageRegistry } from '../../assets/generated/registry';
+import { kernels } from '../../scripts/lab/kernels';
 const dog = imageRegistry[5]['input-1'];
 const cat = imageRegistry[5]['input-2'];
 const size = run.imgSize;
 ---
-<Stage id="convolution" plate="Plate 01 / Pixels" title="Find an edge" goal="Move a small filter across the photo to see how nine neighbours set one grey value." challenge="Find the rim of the dog's ear. Move one pixel into the fur and compare the sum.">
+<Stage id="convolution" plate="Plate 01 / Pixels" title="Find an edge" goal="Slide a filter across the photo to see how nine neighbours set one output pixel." challenge="Find the rim of the dog's ear. Move one pixel into the fur and compare the sum.">
   <div slot="visual">
-    <figure data-static><img class="lab-square" src={dog.src} width={dog.width} height={dog.height} alt="The dog from the first test crop." /><figcaption>The filter reads a square of nine grey pixels at a time.</figcaption></figure>
+    <figure data-static><img class="lab-square" src={dog.src} width={dog.width} height={dog.height} alt="The dog from the first test crop." /><figcaption>Each output pixel uses nine grey values.</figcaption></figure>
     <div data-interactive>
-      <figure>
-        <div class="lab-photo-surface" data-surface>
-          <canvas data-photo width={size} height={size} aria-label="Input photo"></canvas>
-          <span class="lab-window" aria-hidden="true"></span>
-        </div>
-        <figcaption>Input photo. Point, tap or use the row and column controls.</figcaption>
-      </figure>
-      <div class="lab-previews">
-        <figure><canvas data-grey width={size} height={size} aria-label="Grey input"></canvas><figcaption>Grey input</figcaption></figure>
-        <figure><canvas data-output width={size} height={size} aria-label="Filtered output"></canvas><figcaption>Output pixels</figcaption></figure>
+      <div class="lab-pair lab-pixels">
+        {['Photo','Output'].map((label,i) => <figure>
+          <div class="pixel-surface" data-surface><canvas data-raster={i} width={size} height={size} aria-label={label}></canvas><span class="pixel-window" aria-hidden="true"></span></div><figcaption>{label}</figcaption>
+        </figure>)}
       </div>
-      <div class="lab-pair">
-        {['Column', 'Row'].map(label => <label>{label}<input type="range" data-axis={label} min="1" max={size} value={Math.floor(size / 2) + 1} /></label>)}
+      <div class="lab-buttons"><button data-play>Play sweep</button><button data-reset>Reset</button><span data-position></span></div>
+      <div class="lab-equation">
+        {['Pixels','Kernel','Products'].map((name,i) => <div><strong>{['','× ','= '][i]}{name}</strong><div class="lab-nine">{Array.from({length:9},() => <span data-grid={i}></span>)}</div></div>)}
       </div>
+      <p class="lab-result" data-sum></p>
+      <details><summary>Move by row and column</summary>
+        <div class="lab-pair">{['Column','Row'].map(label => <label>{label}<input data-axis type="range" min="1" max={size} value={Math.floor(size/2)+1} /></label>)}</div>
+      </details>
     </div>
   </div>
   <div data-interactive>
-    <label>Filter<select data-preset>{['Edge', 'Vertical', 'Horizontal', 'Sharpen', 'Blur', 'Emboss', 'Custom'].map(name => <option>{name}</option>)}</select></label>
-    <fieldset><legend>Pixel × weight</legend>
-      <div class="lab-products">{Array.from({length: 9}, () => <span data-term></span>)}</div>
-      <p class="lab-result" data-sum></p>
-      <small data-mapping></small>
-    </fieldset>
-    <details><summary>Edit the nine weights</summary>
-      <div class="lab-kernel">{Array.from({length: 9}, (_, i) => <label>R{1 + Math.floor(i / 3)} C{1 + i % 3}<input data-weight type="number" step="1" value={i === 4 ? 8 : -1} /></label>)}</div>
-      <p>For blur, each displayed weight is divided by nine. Enter whole weights or decimals. Editing uses the values as entered.</p>
+    <fieldset><legend>Choose a filter</legend><div class="kernel-list">{Object.entries(kernels).map(([name,weights]) =>
+      <button data-preset={name}><svg viewBox="0 0 15 15" aria-hidden="true">{weights.map((w,i) => <rect x={5*(i%3)} y={5*Math.floor(i/3)} width="4" height="4" opacity={w===0?.18:w<0?.5:1} />)}</svg>{name}</button>)}</div></fieldset>
+    <details><summary>Edit the nine weights</summary><div class="lab-kernel">{kernels.Edge.map((w,i) => <label>R{1+Math.floor(i/3)} C{i%3+1}<input data-weight type="number" step="any" required value={w} /></label>)}</div>
+      <p>Use decimals for fractional weights. The buttons change a weight by one.</p>
+      <div class="lab-buttons"><button data-adjust="-1">−1 to last weight</button><button data-adjust="1">+1 to last weight</button></div>
     </details>
-    <div class="lab-buttons"><button data-play>Play sweep</button><button data-reset>Reset</button></div>
-    <label>Sample<select data-sample><option value={dog.src}>Dog, column 1</option><option value={cat.src}>Cat, column 2</option><option value="local" disabled>Your photo</option></select></label>
-    <label class="lab-drop">Choose or drop a photo<input data-file type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="lab-privacy" /></label>
+    <label>Bundled sample<select data-sample><option value={dog.src}>Dog, column 1</option><option value={cat.src}>Cat, column 2</option><option value="local" disabled>Your photo</option></select></label>
+    <label class="lab-file"><input type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="lab-privacy" /><span>Choose a photo</span></label>
+    <div class="drop-screen" hidden>Drop the photo here</div>
   </div>
-  <p id="lab-privacy">Your photo never leaves the browser. It opens JPEG, PNG and WebP files in memory. It takes a centre square and resizes it to {size} × {size}. This filter does not predict a label.</p>
-  <p slot="note">This filter uses fixed weights on one grey channel. The scratch CNN learned weights across input channels. The window keeps its orientation as it slides. Here the nearest pixel repeats at the border. The scratch CNN used one pixel of zero padding for its 3 × 3 convolutions.</p>
+  <p id="lab-privacy">Your photo never leaves the browser.</p>
+  <div slot="note"><p>The browser opens JPEG, PNG and WebP files in memory. It resizes a centre square to {size} × {size}. This filter does not predict a label.</p>
+    <p>These fixed weights act on one grey channel. The scratch CNN learned weights across channels. Both windows keep their orientation. This example repeats the nearest pixel at the border. The scratch CNN used one pixel of zero padding. Edge and directional filters show the absolute sum. Other filters keep its sign. The output rounds to a whole number and clips to 0 through 255.</p></div>
   <PhotoCredit slot="credit" />
 </Stage>

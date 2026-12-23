@@ -8,38 +8,60 @@ import PlateLabel from '../components/PlateLabel.astro';
 import AudienceNote from '../components/AudienceNote.astro';
 import MatrixTable from '../components/MatrixTable.astro';
 import { edgeExample, imageRegistry } from '../assets/generated/registry';
-import { links, run, models, stages, classes, figureMeta, camCases } from '../data/run';
+import { links, run, models, stages, classes, figureMeta, camCases, mistakeCases } from '../data/run';
 import '../styles/story.css';
 
 const count = (value: number) => value.toLocaleString('en-GB');
-const percent = (value: number) => `${(value * 100).toFixed(1)}%`;
+const percent = (value: number) => `${(100 * value).toFixed(1)}%`;
 const [scratch, resnet] = models;
 const dog = scratch.perClass[1];
-const jobs = [
-  { role: 'Train', value: run.split.train, start: 0, purpose: 'Learn the weights' },
-  { role: 'Validate', value: run.split.val, start: run.split.train, purpose: 'Choose the weights' },
-  { role: 'Test', value: run.split.test, start: run.split.train + run.split.val, purpose: 'Measure the result' }
-];
+const example = mistakeCases[1];
 const kernel = [-1,-1,-1,-1,8,-1,-1,-1,-1];
-const networks = models.map(model => {
-  let cursor = 5;
-  const blocks = stages[model.id].filter(stage => stage.name !== 'Head').flatMap(stage => {
-    const [channels,side] = stage.shape.split(' × ').map(Number);
-    const residual = model.id === 'resnet' && stage.name !== 'Stem';
-    return Array.from({length: residual ? 2 : 1}, (_, i) => {
-      const width = channels / 8;
-      const height = side * 1.5;
-      const x = cursor;
-      cursor += width + 8;
-      return {x, width, height, y: 86 - height, residual, stage, first: i === 0};
-    });
-  });
-  return {model, blocks, end: cursor};
-});
-const lab = [
-  { title: 'Change a filter', href: '/lab/#convolution', copy: 'Change the weights over a patch of pixels. Try the same filter on your own photo.' },
-  { title: 'Follow a tensor', href: '/lab/#shape-walk', copy: 'Step through the layers. Watch the number of channels and the size of each map.' },
-  { title: 'Reveal a saved map', href: '/lab/#grad-cam', copy: 'Slide between a test crop and its overlay. See where the predicted class scored highly.' }
+const jobs = [
+  { name: 'Train', value: run.split.train, job: 'Learn the weights' },
+  { name: 'Validate', value: run.split.val, job: 'Choose the weights' },
+  { name: 'Test', value: run.split.test, job: 'Measure the result' }
+];
+
+// A cut leaves two separate pieces of the same square. Both pieces stay inside its cell.
+function cells(total: number, columns: number, cut = false) {
+  const shape = cut ? 'h2.8l-2.8 2.8z m1.2 4l2.8-2.8v2.8z' : 'h4v4h-4z';
+  return Array.from({length: total}, (_, i) =>
+    `M${(i % columns)*5} ${Math.floor(i/columns)*5}${shape}`
+  ).join('');
+}
+
+const networks = models.map(model => ({
+  model,
+  groups: stages[model.id].filter(s => s.name !== 'Head').map(stage => {
+    const [channels, side] = stage.shape.split(' × ').map(Number);
+    const paired = model.id === 'resnet' && stage.name !== 'Stem';
+    const h = side * 1.6;
+    const w = channels * .115;
+    const dx = h * .42;
+    const dy = h * .22;
+    const gap = 20;
+    const span = w + dx;
+    const left = (184 - (paired ? 2 * span + gap : span)) / 2;
+    const top = 105 - h;
+    const banks = (paired ? [left, left + span + gap] : [left]).map(x => ({
+      front: `M${x} ${top}h${w}v${h}h-${w}z`,
+      top: `M${x} ${top}l${dx} -${dy}h${w}l-${dx} ${dy}z`,
+      side: `M${x+w} ${top}l${dx} -${dy}v${h}l-${dx} ${dy}z`,
+      seams: Array.from({length: Math.max(0,Math.floor(w/6)-1)}, (_, i) => {
+        const sx = x + (i+1)*6;
+        return `M${sx} 105v-${h}l${dx} -${dy}`;
+      }).join(''),
+      arc: `M${x-4} 101V${top-dy-7}q0 -9 9 -9H${x+span-1}q9 0 9 9V97`,
+      tip: `M${x+span+4} 93l4 5 4 -5`
+    }));
+    return {stage, channels, side, paired, banks};
+  })
+}));
+const activities = [
+  { title: 'Change a filter', href: '/lab/#convolution', copy: 'Move a kernel across a photo. Compare the input with the edges it finds.' },
+  { title: 'Follow a tensor', href: '/lab/#shape-walk', copy: 'Step through the layers. Track the map size and channel count at each stop.' },
+  { title: 'Reveal a saved map', href: '/lab/#grad-cam', copy: 'Slide the boundary across a crop to inspect its saved Grad-CAM overlay.' }
 ];
 ---
 <Base title="Cats and dogs" description="Follow one photo through a classifier, then inspect the split, filters and errors from a PyTorch experiment." route="/">
@@ -49,22 +71,24 @@ const lab = [
     <section id="split" class="sheet-band">
       <div class="wrap">
         <div class="spread">
-          <div>
+          <header>
             <p class="kicker">The reading sheet</p>
             <h2>Give each photo one job</h2>
-            <p class="lead">Only the training photos changed the weights. The other two sets answered different questions. Which weights should we keep? How well do they work on unseen photos?</p>
-          </div>
+            <p class="lead">The training set changed the weights. The validation set helped choose which weights to keep. The test set measured how well those weights worked on unseen photos.</p>
+          </header>
           <AudienceNote>
-            <p>The script picked {count(run.maxPerClass)} candidates per class before it decoded the RGB images. It skipped {run.brokenFilesSkipped} files. It shuffled by file with seed {run.seed}.</p>
+            <p>The script picked {count(run.maxPerClass)} candidates per class before it decoded the RGB images. It skipped {run.brokenFilesSkipped} files and shuffled by file with seed {run.seed}.</p>
             <p>It did not balance classes within each set, group related photos, check duplicates or save a split manifest. Related photos could appear in different sets. <a href="/paper/#data">Inspect the split and transforms.</a></p>
           </AudienceNote>
         </div>
         <figure class="allocation">
-          <figcaption>{count(run.imagesUsed)} photos</figcaption>
-          <svg aria-hidden="true" viewBox={`0 0 ${run.imagesUsed} 30`} preserveAspectRatio="none">
-            {jobs.map(({start,value}, i) => <rect class={`allocation-${i}`} x={start} width={value} height="30"/>)}
-          </svg>
-          <dl>{jobs.map(job => <div><dt>{job.role}</dt><dd><b>{count(job.value)}</b><span>{job.purpose}</span></dd></div>)}</dl>
+          <figcaption><strong>{count(run.imagesUsed)}</strong><span>photos<br/>One square per photo</span></figcaption>
+          <div class="split-fields">
+            {jobs.map(({name,value,job}, i) => <div class={`split-row split-${i}`}>
+              <div><b>{name}</b><span>{count(value)} photos</span><small>{job}</small></div>
+              <svg viewBox={`0 0 500 ${Math.ceil(value/100)*5}`} aria-hidden="true"><path d={cells(value,100)}/></svg>
+            </div>)}
+          </div>
         </figure>
         <Figure id={1} caption="A crop can move an animal off centre. A rotation can leave black corners. The third tile in the top row looks dog-like. Its folder says Cat. The original photo would help settle the label."/>
       </div>
@@ -72,47 +96,59 @@ const lab = [
 
     <section id="filters" class="sheet-band tinted">
       <div class="wrap">
-        <div class="spread">
-          <div><h2>Find the edge of an ear</h2>
-            <p class="lead">Take the greyscale value at the centre of a patch. Give it a weight of eight and subtract its eight neighbours. An even patch gives zero. A sharp change leaves a trace.</p></div>
-          <AudienceNote><p>Multiply each pixel by the weight in the matching cell, then add the products. Slide the kernel across the image. Here we show the size of the response, clipped to the display range. The CNN learned its own filter weights.</p>
-            <p><a href="/paper/#methods">See the convolution blocks.</a></p></AudienceNote>
-        </div>
+        <header class="centre-head"><h2>Find the edge of an ear</h2>
+          <p class="lead">Give the centre pixel a weight of eight. Subtract its eight neighbours. An even patch gives zero. A sharp change leaves a trace.</p></header>
         <figure class="filter-plate">
           <div class="filter-sum">
-            <div><Image src={imageRegistry[5]['input-1']} alt="A pale dog beside a dark wall, as seen in the test crop." format="png" loading="lazy"/><b>Test crop</b></div>
+            <div><Image src={imageRegistry[5]['input-1']} alt="A pale dog beside a dark wall in the test crop." format="png" loading="lazy"/><b>Test crop</b></div>
             <span aria-hidden="true">×</span>
             <div><div class="kernel" aria-label="Three by three edge kernel">{kernel.map(v => <span>{v < 0 ? '−1' : v}</span>)}</div><b>Edge kernel</b></div>
             <span aria-hidden="true">=</span>
             <div><Image src={edgeExample} alt="Bright strokes trace the dog's outline and the wall on a dark field." format="png" loading="lazy"/><b>Edge response</b></div>
           </div>
           <figcaption><PlateLabel number="5 · 1" title="One crop, one example filter"/>
-            <span class="figure-links"><a href={figureMeta[5].original}>Original figure</a><a href={links.dataset}>Photos from Microsoft Cats and Dogs, via Kaggle</a></span>
+            <span class="figure-credit"><a href={figureMeta[5].original}>Original figure</a> · Photos: <a href={links.dataset}>Microsoft Cats and Dogs, via Kaggle</a></span>
           </figcaption>
         </figure>
-        <a class="btn quiet" href="/lab/#convolution">Apply a filter to a photo</a>
+        <div class="afterword"><a class="btn quiet" href="/lab/#convolution">Apply a filter to a photo</a>
+          <AudienceNote><p>Multiply each greyscale pixel by the matching weight and add the products. Slide the kernel across the image. Here we show the size of the response, clipped to the display range. The CNN learned its own filter weights. <a href="/paper/#methods">See the convolution blocks.</a></p></AudienceNote>
+        </div>
       </div>
     </section>
 
     <section id="models" class="sheet-band">
       <div class="wrap">
-        <div class="spread"><div><h2>Where the shortcuts go</h2>
-          <p class="lead">Read each drawing from left to right. A wider block has more channels. A taller block has a larger map. Both networks end by averaging each map and producing a score for each class.</p></div>
-          <AudienceNote><p>The script calls the scratch CNN <code>SimpleCNN</code>. ResNet18 started with ImageNet weights. ImageNet includes animal categories. Only the final layer started fresh. Training updated both models throughout.</p>
-            <p><a href="/lab/#shape-walk">Follow the tensor shapes</a> or <a href="/paper/#methods">inspect the parameter counts</a>.</p></AudienceNote></div>
-        <div class="networks">
-          {networks.map(({model,blocks,end}) => <figure class:list={['network',model.id]}>
-            <figcaption><h3>{model.name}</h3><span>{count(model.parameters)} trainable parameters</span></figcaption>
-            <svg viewBox="0 0 365 105" aria-hidden="true">
-              <path class="net-line" d={`M0 86H${end}`}/>
-              {blocks.map(b => <g>
-                <rect class="net-block" x={b.x} y={b.y} width={b.width} height={b.height}/>
-                {b.residual && <path class="shortcut" d={`M${b.x-3} 86 Q${b.x+b.width/2} ${b.y-34} ${b.x+b.width+3} 86`}/>}
-              </g>)}
-            </svg>
-            <p>{model.id === 'scratch' ? 'Four pairs of convolutions build features from new weights. Pooling halves each map after each pair.' : 'The stem feeds four stages. Each arc carries a block input past two convolutions. The block adds the paths, then replaces negative values with zero.'}</p>
-            <ol class="shape-key">{blocks.filter(b => b.first).map(b => <li><span>{b.stage.name}</span><b>{b.stage.shape}</b></li>)}</ol>
-          </figure>)}
+        <header class="model-heading"><h2>Where the shortcuts go</h2>
+          <p class="lead">Follow the map stacks from left to right. Height shows the side of a map. The width of the front edge shows channel count. Both rows use the same scale.</p></header>
+        <figure class="network-plate">
+          {networks.map(({model,groups}) => <div class:list={['network-row',model.id]}>
+            <div class="network-stat"><h3>{model.name}</h3>
+              <p><strong>{(model.parameters/1e6).toFixed(2)}</strong> million</p>
+              <small>{count(model.parameters)} trainable parameters</small>
+            </div>
+            <div class="map-track">
+              {groups.map(({stage,banks,paired,channels,side}) => <div class="map-stage">
+                <svg viewBox="0 0 184 115" aria-hidden="true">
+                  <path class="baseline" d="M2 105h180"/>
+                  {banks.map(bank => <g>
+                    <path class="bank-top" d={bank.top}/><path class="bank-front" d={bank.front}/>
+                    <path class="bank-side" d={bank.side}/><path class="bank-seam" d={bank.seams}/>
+                    {paired && <><path class="shortcut" d={bank.arc}/><path class="shortcut" d={bank.tip}/></>}
+                  </g>)}
+                </svg>
+                <b>{stage.name}</b><span>{channels} channels</span><span>{side} × {side} map</span>
+              </div>)}
+            </div>
+          </div>)}
+          <figcaption>The scratch CNN pools after each pair of convolutions. In ResNet18, each arc takes an input past two convolutions. The block adds the paths, then replaces negative values with zero. Both heads average each map and produce two scores.</figcaption>
+        </figure>
+        <div class="under-plate">
+          <details class="shape-details"><summary>Inspect the stage shapes and weights</summary>
+            <table><thead><tr><th scope="col">Network</th><th scope="col">Stage</th><th scope="col">Output</th><th scope="col">Weights and biases</th></tr></thead>
+              <tbody>{models.map(model => stages[model.id].map(s => <tr><td>{model.name}</td><th scope="row">{s.name}</th><td>{s.shape}</td><td>{count(s.parameters)}</td></tr>))}</tbody>
+            </table>
+          </details>
+          <AudienceNote><p>The script calls the scratch CNN <code>SimpleCNN</code>. ResNet18 started with ImageNet weights. ImageNet includes animal categories. Only the final layer started fresh. Training updated both networks throughout. <a href="/lab/#shape-walk">Follow the tensor shapes</a> or <a href="/paper/#methods">inspect the parameter counts</a>.</p></AudienceNote>
         </div>
       </div>
     </section>
@@ -120,74 +156,73 @@ const lab = [
     <Frieze variant="fetch"/>
     <section id="learning" class="sheet-band">
       <div class="wrap">
-        <div class="spread"><div><h2>Which weights reach the test?</h2>
-          <p class="lead">Start on the right of Fig. 2. Follow a solid line to its highest point. That is the validation accuracy the script used to choose the weights. On the left, lower loss means the scores better fit the labels.</p></div>
-          <AudienceNote><p>An epoch is one pass through the training set. The scratch CNN trained for {scratch.epochs} epochs and ResNet18 for {resnet.epochs}. A tie kept the earlier weights. The script reloaded the best weights for the test. The archive does not record the checkpoint epoch.</p>
-            <p><a href="/paper/#methods">Read the training settings.</a></p></AudienceNote></div>
+        <header class="centre-head"><h2>Which weights reach the test?</h2>
+          <p class="lead">Start on the right of Fig. 2. Follow a solid line to its highest point. That validation result chose the weights. On the left, lower loss means the scores better fit the labels.</p></header>
         <Figure id={2}/>
+        <div class="learning-note"><AudienceNote><p>An epoch is one pass through the training set. The scratch CNN trained for {scratch.epochs} epochs and ResNet18 for {resnet.epochs}. A tie kept the earlier weights. The script reloaded the best weights for the test. The archive does not record the checkpoint epoch. <a href="/paper/#methods">Read the training settings.</a></p></AudienceNote></div>
       </div>
     </section>
 
     <section id="errors" class="sheet-band tinted">
       <div class="wrap">
-        <div class="spread"><div><h2>Which animals did they miss?</h2>
-          <p class="lead">Start with the dogs. The scratch CNN called {scratch.matrix[1][0]} of the {dog.actual} dogs cats. ResNet18 made this mistake on {resnet.matrix[1][0]} dogs.</p></div>
-          <AudienceNote><p>Recall starts with the folder label. Dog recall for the scratch CNN is {dog.hits}/{dog.actual}. Precision starts with the answer. Of the {dog.predicted} photos it called Dog, {dog.hits} were dogs.</p>
-            <p><a href="/paper/#results">Compare both classes.</a></p></AudienceNote></div>
+        <div class="spread"><header><h2>Which animals did they miss?</h2>
+          <p class="lead">Of the {dog.actual} dogs, the scratch CNN called {scratch.matrix[1][0]} cats. ResNet18 made this mistake on {resnet.matrix[1][0]} dogs.</p></header>
+          <AudienceNote><p>Recall starts with the folder label. Dog recall for the scratch CNN is {dog.hits}/{dog.actual}. Precision starts with the answer. Of the {dog.predicted} photos it called Dog, {dog.hits} were dogs. <a href="/paper/#results">Compare both classes.</a></p></AudienceNote></div>
+        <p class="plot-guide">Each field contains one square per test photo. Read across each folder label. Whole squares mark correct answers. A diagonal cut marks a mistake.</p>
         <div class="error-pair">
-          {models.map(model => <figure class="mosaic">
-            <figcaption><h3>{model.name}</h3><p>{model.errors} errors</p></figcaption>
-            <svg viewBox="0 0 300 140" aria-hidden="true">
-              <defs><pattern id={`hatch-${model.id}`} width="7" height="7" patternUnits="userSpaceOnUse">
-                <rect class="miss" width="7" height="7"/><path class="hatch" d="m-2 2 4-4m-2 9 7-7m-2 9 4-4"/>
-              </pattern></defs>
-              {model.matrix.map((row,i) => row.map((n,j) => <rect
-                x={j === 0 ? 0 : 300 * row[0] / model.actual[i]}
-                y={i === 0 ? 0 : 140 * model.actual[0] / model.total}
-                width={300 * n / model.actual[i]} height={140 * model.actual[i] / model.total}
-                fill={i === j ? 'var(--correct)' : `url(#hatch-${model.id})`} stroke="var(--card)" stroke-width="1"/>))}
-            </svg>
+          {models.map(model => <figure class:list={['dot-matrix',model.id]}>
+            <figcaption><h3>{model.name}</h3><span>{model.errors} errors</span></figcaption>
+            <div class="dot-grid" aria-hidden="true">
+              <span></span>{classes.map(label => <b>Predicted {label}</b>)}
+              {model.matrix.map((row,i) => <>
+                <b class="actual-label">Actual {classes[i]}</b>
+                {row.map((n,j) => <div class="dot-cell">
+                  <svg viewBox="0 0 125 60"><path class={i === j ? 'hit' : 'miss'} d={cells(n,25,i !== j)}/></svg>
+                  <span>{n}</span>
+                </div>)}
+              </>)}
+            </div>
           </figure>)}
         </div>
-        <p class="chart-key">Each rectangle’s area counts photos. The top row contains cats and the bottom row contains dogs. Within each row the Cat predictions are on the left. Stripes mark errors.</p>
         <figure class="recall">
-          <figcaption><h3>Recall by class</h3><p>Share of each class found. Circle for scratch CNN, square for ResNet18.</p></figcaption>
+          <figcaption><h3>Recall by class</h3><p>Share found within each folder. Circle for scratch CNN, square for ResNet18.</p></figcaption>
           {classes.map((label,i) => {
-            const before = scratch.perClass[i].recall;
-            const after = resnet.perClass[i].recall;
+            const a = percent(scratch.perClass[i].recall);
+            const b = percent(resnet.perClass[i].recall);
             return <div class="recall-row"><strong>{label}</strong>
-              <svg viewBox="0 0 210 16" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
-                <path class="axis" d="M5 8h200M5 4v8m50-8v8m50-8v8m50-8v8m50-8v8"/>
-                <path class="delta" d={`M${5+200*before} 8H${5+200*after}`}/>
-                <circle class="before" cx={5+200*before} cy="8" r="3.8"/>
-                <rect class="after" x={1+200*after} y="4" width="8" height="8"/>
+              <svg width="100%" height="78" role="img" aria-label={`${label} recall. Scratch CNN ${a}. ResNet18 ${b}.`}>
+                {[0,25,50,75,100].map(tick => <line class="tick" x1={`${tick}%`} x2={`${tick}%`} y1="32" y2="46"/>)}
+                <line class="tick" x1="0" x2="100%" y1="39" y2="39"/>
+                <line class="join" x1={a} x2={b} y1="39" y2="39"/>
+                <circle class="recall-first" cx={a} cy="39" r="6"/>
+                <rect class="recall-last" x={b} y="33" width="12" height="12" transform="translate(-6 0)"/>
+                <text class="recall-text" x={a} y="22" text-anchor="end">{a}</text>
+                <text class="recall-text" x={b} y="66" text-anchor="end">{b}</text>
               </svg>
-              <span>{percent(before)} to <b>{percent(after)}</b></span>
             </div>;
           })}
           <p class="chart-key">Scale from 0% to 100%, in quarters.</p>
         </figure>
         <div class="table-pair">{models.map(model => <MatrixTable model={model.id}/>)}</div>
-        <div class="figure-links"><PlateLabel number={3} title="Actual and predicted classes"/><a href={figureMeta[3].original}>Original figure</a></div>
-        <p class="chart-key">Read across for each folder label. The original panels scale their blues separately.</p>
+        <div class="matrix-caption"><PlateLabel number={3} title="Actual and predicted classes"/>
+          <p class="chart-key">The original panels scale their blues separately. <a href={figureMeta[3].original}>Original figure</a></p></div>
         <a class="btn quiet" href="/lab/#matrix">Explore a matrix cell</a>
       </div>
     </section>
 
     <section id="limits" class="sheet-band">
-      <div class="wrap">
-        <h2>What this does not prove</h2>
-        <div class="limits-spread">
-          <Figure id={4} variant="tile-1"/>
-          <div class="limit-copy">
-            <p class="pull">A high score can go with a wrong answer.</p>
-            <p>Softmax turns the two scores into shares that sum to one. The larger share gives the answer. A single share cannot tell us how often that answer is right.</p>
-            <p>ResNet18 got {run.netGain} more answers right in total. The totals cannot tell us which individual answers changed. A new split could give a different result.</p>
-            <AudienceNote><p>Architecture, size, initial weights, learning rates and epoch counts changed together. To isolate pretraining, compare two ResNet18 models with matched settings.</p>
-              <p>The first dog in Fig. 5 got a Cat score of {camCases[0].score}% (rounded). Grad-CAM used the predicted class score before softmax, called a logit. Its map began at {run.cam.side} × {run.cam.side}. Each map has its own colour scale. Testing whether the background caused that answer needs a controlled change to the input.</p>
-              <p><a href="/lab/#grad-cam">Reveal the saved map</a>, <a href="/paper/#paper-grad-cam">read the method</a> or <a href="/paper/#limitations">inspect the limits</a>.</p>
-            </AudienceNote>
-          </div>
+      <div class="wrap limits-spread">
+        <Figure id={4} variant="tile-2"/>
+        <div class="limit-copy">
+          <h2>What this does not prove</h2>
+          <p class="pull">A high score can go with a wrong answer.</p>
+          <p>The folder label for tile {example.column} is {example.actual}. ResNet18 chose {example.predicted}. Its score rounds to {example.score}%.</p>
+          <p>Softmax turns two scores into shares that sum to one. The larger share gives the answer. A single share cannot tell us how often that answer is right.</p>
+          <p>ResNet18 got {run.netGain} more answers right in total. The totals cannot tell us which individual answers changed. A new split could give a different result.</p>
+          <AudienceNote><p>Architecture, size, initial weights, learning rates and epoch counts changed together. To isolate pretraining, compare two ResNet18 models with matched settings.</p>
+            <p>The first dog in Fig. 5 got a Cat score of {camCases[0].score}% (rounded). Grad-CAM used the predicted class score before softmax, called a logit. Its map began at {run.cam.side} × {run.cam.side}. Each map has its own colour scale. Testing whether the background caused that answer needs a controlled change to the input.</p>
+            <p><a href="/lab/#grad-cam">Reveal the saved map</a>, <a href="/paper/#paper-grad-cam">read the method</a> or <a href="/paper/#limitations">inspect the limits</a>.</p>
+          </AudienceNote>
         </div>
       </div>
     </section>
@@ -208,29 +243,57 @@ const lab = [
     <section class="sheet-band talk-preview">
       <div class="wrap"><h2>Take the experiment to the screen</h2>
         <div class="slides-preview">
-          <div class="mini-slide cover-slide"><small>Research talk</small><strong>Cat or dog?</strong><span class="slide-rule"></span></div>
-          <div class="mini-slide"><small>Method</small><strong>Read a patch</strong><div class="mini-kernel" aria-hidden="true">{kernel.map(n => <i>{n}</i>)}</div></div>
-          <div class="mini-slide"><small>Result</small><strong>Same test</strong><svg viewBox="0 0 100 24" aria-hidden="true">{models.map((m,i) => <rect class={m.id} x="0" y={i*13} width={100*m.accuracy} height="8"/>)}</svg></div>
+          <div class="mini-slide cover-slide">
+            <small>Computer vision · PyTorch</small><strong>Cat or dog?</strong>
+            <p>Two ways to train a classifier</p><footer>Prashansa Tuladhar</footer>
+          </div>
+          <div class="mini-slide result-slide"><small>Test results</small><strong>One test, two models</strong>
+            <div class="slide-counts">{models.map(m => <span><b>{m.correct}</b>{m.name}</span>)}</div>
+            <footer>Correct out of {run.split.test}</footer>
+          </div>
+          <div class="mini-slide filter-slide"><small>Convolution</small><strong>Read a patch</strong>
+            <div class="slide-method"><div class="mini-kernel">{kernel.map(n => <i>{n}</i>)}</div><p>Multiply each pixel by its weight.<br/>Add the products.</p></div>
+            <footer>Example edge filter</footer>
+          </div>
         </div>
         <a class="btn" href="/talk/">Watch the talk</a>
       </div>
     </section>
     <section class="sheet-band lab-preview"><div class="wrap"><h2>Try it in the lab</h2>
-      <div class="lab-links">{lab.map((item,i) => <article>
-        <svg width="58" height="40" viewBox="0 0 58 40" aria-hidden="true">
-          {i === 0 && kernel.map((v,k) => <rect x={7+(k%3)*11} y={3+Math.floor(k/3)*11} width="9" height="9" class={v > 0 ? 'thread' : 'fur'}/>)}
-          {i === 1 && <><path class="fur" d="M2 3h5v32H2zm11 8h10v24H13z"/><path class="thread" d="M29 23h23v12H29z"/></>}
-          {i === 2 && <><path class="fur" d="M3 7h48v27H3z"/><path class="thread" d="M26 7h25v27H26z"/><path class="eye" d="M25 2h2v36h-2z"/></>}
+      <div class="lab-links">{activities.map((item,i) => <a href={item.href}>
+        <svg viewBox="0 0 280 110" aria-hidden="true">
+          {i === 0 && <>
+            {Array.from({length: 45},(_,k) => <rect class={k%9 > 3+Math.floor(k/9)%2 ? 'lab-light' : 'lab-ink'} x={16+k%9*11} y={23+Math.floor(k/9)*11} width="10" height="10"/>)}
+            <rect class="lab-outline" x="48" y="33" width="34" height="34"/>
+            <path class="lab-line" d="M125 52h30m-7-6 7 6-7 6"/>
+            {Array.from({length:45},(_,k) => <rect class={Math.abs(k%9-4-Math.floor(k/9)%2) < 1.1 ? 'thread' : 'lab-ink'} x={166+k%9*10} y={25+Math.floor(k/9)*10} width="9" height="9"/>)}
+          </>}
+          {i === 1 && <>
+            {[0,1,2,3].map(k => <g transform={`translate(${20+k*63} ${72-44/(k+1)})`}>
+              {Array.from({length:k+2},(_,j) => <rect class="lab-map" x={j*3} y={-j*3} width={44/(k+1)} height={44/(k+1)}/>)}
+            </g>)}
+            <path class="lab-line" d="M20 86h219m-7-5 7 5-7 5"/>
+          </>}
+          {i === 2 && <>
+            <path class="lab-light" d="M38 14h204v82H38z"/>
+            <path class="lab-ink" d="M60 78V46h6V32h8v10h14V32h7v14h8v32z"/>
+            <path class="fur" d="M140 14h102v82H140z"/><path class="coat" d="M157 28h54v55h-54z"/>
+            <path class="thread" d="M172 41h26v27h-26z"/>
+            <path class="lab-line" d="M140 8v94"/><rect class="lab-handle" x="128" y="45" width="24" height="18"/>
+            <path class="lab-grip" d="M136 49v10m7-10v10"/>
+          </>}
         </svg>
-        <h3><a href={item.href}>{item.title}</a></h3><p>{item.copy}</p>
-      </article>)}</div>
+        <h3>{item.title} <span aria-hidden="true">↗</span></h3><p>{item.copy}</p>
+      </a>)}</div>
     </div></section>
-    <section id="continue" class="sheet-band end-sheet"><div class="wrap">
-      <h2>Inspect the run yourself</h2>
-      <p>Open the notebook for the code, or trace a figure back to the saved run.</p>
-      <nav aria-label="Continue exploring" class="actions">
-        <a class="btn" href={links.colab}>Open in Colab</a><a href="/about/#sources">Inspect the sources</a><a href="/lab/">Open the lab</a>
-      </nav>
+    <section id="continue" class="end-sheet"><div class="wrap dusk-layout">
+      <div><h2>Back at the window</h2>
+        <p>You saw a cat and a dog. Now you can trace what went into the model’s answer.</p>
+        <nav aria-label="Continue exploring" class="actions">
+          <a class="btn" href={links.colab}>Open in Colab</a><a href="/about/#sources">Inspect the sources</a><a href="/lab/">Open the lab</a>
+        </nav>
+      </div>
+      <Frieze variant="window"/>
     </div></section>
   </div>
 </Base>

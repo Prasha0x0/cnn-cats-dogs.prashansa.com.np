@@ -20,6 +20,16 @@ declare global {
 const clamp = (value: number, low = 0, high = 1) => Math.max(low, Math.min(high, value));
 const ramp = (value: number, start: number, end: number) => clamp((value - start) / (end - start));
 
+// Internal block boundaries sit at the middle of a flight. A full interior
+// block has 0.20 of a step to arrive, 0.60 at rest and 0.20 to leave.
+function blockTarget(local: number, count: number): number {
+  const u = local * count;
+  const boundary = Math.round(u);
+  if (boundary === 0) return 2;
+  if (boundary === count) return 2 + count - 1 + ramp(u, count - 0.20, count);
+  return 1 + boundary + ramp(u, boundary - 0.20, boundary + 0.20);
+}
+
 function mount(host: HTMLElement): void {
   const root = document.documentElement;
   const canvas = host.querySelector<HTMLCanvasElement>('canvas')!;
@@ -40,8 +50,9 @@ function mount(host: HTMLElement): void {
     const posters = [...plates.querySelectorAll<HTMLElement>('[data-poster]')];
     stills.append(plates);
     plates.hidden = true;
-    return { el, pin: el.querySelector<HTMLElement>('.j-pin')!, plates, posters,
-      top: 0, length: 1, pinHeight: 1 };
+    return { el, pin: el.querySelector<HTMLElement>('.j-pin')!,
+      copy: el.querySelector<HTMLElement>('.j-copy')!, plates, posters,
+      top: 0, length: 1, pinHeight: 1, copyTop: 0 };
   });
   const query = new URLSearchParams(location.search);
   const shoot = query.has('shoot');
@@ -88,8 +99,14 @@ function mount(host: HTMLElement): void {
       act.top = scrollY + rect.top;
       act.length = rect.height;
       act.pinHeight = act.pin.offsetHeight;
+      act.copyTop = act.copy.offsetTop;
       act.pin.style.top = `${Math.min(0, viewport - act.pinHeight)}px`;
     }
+  }
+
+  function phoneEdge(): number {
+    if (active === 0) return Math.min(acts[0]!.copyTop - 6, viewport * 0.50 - 44);
+    return acts[active]!.copyTop - 6;
   }
 
   function layout(nextExtended: boolean): void {
@@ -132,6 +149,12 @@ function mount(host: HTMLElement): void {
     posters.forEach((poster, k) => { poster.hidden = k !== Math.min(local, posters.length - 1); });
   }
 
+  function presentBlock(rendered: number): void {
+    const k = clamp(Math.round(rendered) - 2, 0, blocks.length - 1);
+    setBlock(k);
+    selectPoster(2, k);
+  }
+
   function track(): void {
     const yScroll = scrollY;
     const line = yScroll + viewport * 0.5;
@@ -156,13 +179,10 @@ function mount(host: HTMLElement): void {
         else link.removeAttribute('aria-current');
       });
     }
-
     if (extended) {
       const incoming = active === 0 ? 1 : clamp((line - act.top) / (0.15 * viewport));
       const outgoing = clamp((act.top + act.length - line) / (0.15 * viewport));
       const alpha = Math.min(incoming, outgoing);
-      // Counter the pin's natural slide at a section boundary. Oversize text at
-      // high browser zoom keeps its normal scroll range.
       const pinTop = Math.max(act.top - yScroll,
         Math.min(0, act.top + act.length - yScroll - act.pinHeight));
       const adjust = act.pinHeight <= viewport + 1 ? -pinTop : 0;
@@ -178,20 +198,18 @@ function mount(host: HTMLElement): void {
       case 1:
         target = 1 + ramp(local, 0.78, 1);
         break;
-      case 2: {
-        const step = local * blocks.length;
-        const index = extended ? Math.floor(step) : flatBlock ?? Math.floor(step);
-        target = 2 + index + (extended ? ramp(step - index, 0.68, 1) : 0);
-        setBlock(index);
-        selectPoster(2, index);
+      case 2:
+        target = extended ? blockTarget(local, blocks.length) : 2 + (flatBlock ?? Math.floor(local * blocks.length));
+        if (!extended) presentBlock(target);
         break;
-      }
       case 3:
-        target = 6 + ramp(local, 0.28, 0.56) + ramp(local, 0.83, 1);
-        selectPoster(3, local < 0.47 ? 0 : 1);
+        // The two holds each occupy 38% of this act. The next act
+        // owns the departure from the two scores to the test answers.
+        target = 6 + ramp(local, 0.38, 0.62);
+        selectPoster(3, Math.round(target) - 6);
         break;
       case 4:
-        target = 8 + ramp(local, 0.76, 1);
+        target = 7 + ramp(local, 0, 0.18) + ramp(local, 0.76, 1);
         break;
       default:
         target = 9;
@@ -247,7 +265,8 @@ function mount(host: HTMLElement): void {
       y += (pointerY - y) * follow;
     }
     try {
-      world.draw(value, capture === null && !still ? clock : 0, x, y, capture === null && active === 0);
+      if (active === 2) presentBlock(value);
+      world.draw(value, capture === null && !still ? clock : 0, x, y, capture === null ? phoneEdge() : undefined);
       if (!live) {
         live = true;
         host.setAttribute('data-live', '');
@@ -348,8 +367,6 @@ function mount(host: HTMLElement): void {
     range.value = '0';
     invalidate();
   }, { signal });
-
-  // A tab into another section reveals its text before the next paint.
   host.addEventListener('focusin', event => {
     if (!extended || !(event.target instanceof HTMLElement)) return;
     const section = event.target.closest<HTMLElement>('[data-act]');
@@ -381,7 +398,10 @@ function mount(host: HTMLElement): void {
   const observer = new ResizeObserver(resize);
   observer.observe(host);
   observer.observe(canvas);
-  for (const act of acts) observer.observe(act.pin);
+  for (const act of acts) {
+    observer.observe(act.pin);
+    observer.observe(act.copy);
+  }
   addEventListener('resize', resize, { signal });
   addEventListener('pageshow', resize, { signal });
   addEventListener('pagehide', event => {

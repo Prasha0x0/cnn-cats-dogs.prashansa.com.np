@@ -3,24 +3,30 @@ import Stage from './Stage.astro';
 import PhotoCredit from './PhotoCredit.astro';
 import { imageRegistry } from '../../assets/generated/registry';
 import { run } from '../../data/run';
-const { scale, ratio, rotation, jitter, flip } = run.augmentation;
-const controls = [
-  ['area','Crop area',...scale,1], ['ratio','Width to height',...ratio,1],
-  ['left','Horizontal position',0,1,0.5], ['top','Vertical position',0,1,0.5],
-  ['angle','Rotation in degrees',-rotation,rotation,0],
-  ...['Brightness','Contrast','Saturation'].map(n => [n.toLowerCase(),n,1-jitter,1+jitter,1])
-] as const;
+const {scale,ratio,rotation,jitter,flip} = run.augmentation;
+type Control = [string,string,number,number,number];
+const gauges: Control[] = [
+  ['area','Crop area',...scale,1],['angle','Rotation',-rotation,rotation,0],
+  ...['Brightness','Contrast','Saturation'].map((name):Control => [name.toLowerCase(),name,1-jitter,1+jitter,1])
+];
+const controls: Control[] = [...gauges,['ratio','Width to height',...ratio,1],['left','Horizontal position',0,1,.5],['top','Vertical position',0,1,.5]];
 const dog = imageRegistry[5]['input-1'];
+const display = (key:string,n:number) => key==='area'?`${Math.round(n*100)}%`:key==='angle'?`${n}°`:`${n.toFixed(1)}×`;
 ---
-<Stage id="augmentation" plate="Plate 03 / Training views" title="Roll a new view" goal="Change the view of one animal while its folder label stays the same." challenge="Roll until a black corner appears. Open the settings and turn the rotation back to zero.">
-  <figure slot="visual">
-    <img data-static class="lab-square" src={dog.src} width={dog.width} height={dog.height} alt="Original square crop of the dog." loading="lazy" />
-    <canvas data-interactive data-result width={run.imgSize} height={run.imgSize} aria-label="Transformed training example"></canvas>
-    <figcaption>Example view from a saved test crop. The trainer started with a decoded square. The starting settings keep the whole crop and its original colours.</figcaption>
-  </figure>
+<Stage id="augmentation" plate="Plate 03 / Training views" title="Roll a new view" goal="Roll nine training views of one crop, then pick a frame to inspect its settings." challenge="Find a frame with a black corner. Set its rotation to zero.">
+  <div slot="visual">
+    <figure data-static><img class="lab-square" src={dog.src} width={dog.width} height={dog.height} alt="Original square crop of the dog." loading="lazy" /><figcaption>The folder label stays the same when the training view changes.</figcaption></figure>
+    <div data-interactive>
+      <div class="lab-buttons"><button data-roll>Roll the dice</button><button data-reset>Reset</button></div>
+      <div class="aug-plates">
+        <figure><canvas data-result width={run.imgSize} height={run.imgSize} aria-label="Selected training view"></canvas><figcaption data-frame-caption>Selected view</figcaption></figure>
+        <figure><div class="contact-sheet" role="group" aria-label="Nine training views">{Array.from({length:9},(_,i) => <button data-contact aria-label={`Inspect frame ${i+1}`}><canvas width={run.imgSize} height={run.imgSize} aria-hidden="true"></canvas><span>{i+1}</span></button>)}</div><figcaption>Contact sheet · Pick a frame</figcaption></figure>
+      </div>
+    </div>
+  </div>
   <div data-interactive data-flip-chance={flip}>
     <label>Saved crop<select><option value={dog.src}>Dog, column 1</option><option value={imageRegistry[5]['input-2'].src}>Cat, column 2</option></select></label>
-    <div class="lab-buttons"><button data-roll>Roll the dice</button><button data-reset>Reset</button></div>
+    <div class="aug-gauges">{gauges.map(([key,name,min,max]) => <div data-gauge={key}><b>{name}</b><span data-reading></span><div class="gauge-track"><i></i></div><small>{display(key,min)}</small><small>{display(key,max)}</small></div>)}</div>
     <details><summary>Crop and colour settings</summary>
       <figure><canvas class="lab-crop-preview" data-boundary width="160" height="160" aria-label="Source photo with crop outline"></canvas><figcaption>Source and crop boundary</figcaption></figure>
       {controls.map(([key,name,min,max,value]) => <label>{name} <span data-value={key}></span><input data-key={key} type="range" {min} {max} step="any" {value} /></label>)}
@@ -28,6 +34,6 @@ const dog = imageRegistry[5]['input-1'];
     </details>
   </div>
   <div slot="strip" data-interactive><h3>Recent views</h3><div class="lab-film" data-history></div></div>
-  <p slot="note">The trainer cropped, resized, flipped, rotated and changed colour. Browser resampling can give different pixels. The trainer scaled RGB to [0, 1], then normalised each channel. The means were [{run.normalization.mean.join(', ')}]. The standard deviations were [{run.normalization.std.join(', ')}].</p>
+  <div slot="note"><p>This example starts with a saved test crop. The trainer sampled views from a decoded square. It cropped, resized, flipped, rotated and changed colour. Browser resampling can give different pixels.</p><p>The trainer scaled RGB to [0, 1], then normalised each channel. The means were [{run.normalization.mean.join(', ')}]. The standard deviations were [{run.normalization.std.join(', ')}].</p></div>
   <PhotoCredit slot="credit" />
 </Stage>

@@ -47,7 +47,7 @@ async function readWithoutScripts(page, route) {
     assert.ok((await section.innerText()).trim(), `Missing static text at #${id}`);
   }
   if (route === '/talk/') {
-    const slides = main.locator('section[id^="s-"]:visible');
+    const slides = main.locator('section.talk-slide:visible');
     assert.equal(await slides.count(), 16);
     for (const slide of await slides.all()) {
       await slide.getByRole('heading').first().waitFor();
@@ -84,7 +84,7 @@ async function fallback(page) {
 }
 
 async function checkTalk(page) {
-  const slides = page.locator('section[id^="s-"]');
+  const slides = page.locator('section.talk-slide');
   const ids = await slides.evaluateAll(nodes => nodes.map(node => node.id));
   assert.equal(ids.length, 16);
   for (const [key, index] of [['ArrowRight', 1], ['End', 15], ['Home', 0]]) {
@@ -172,7 +172,7 @@ async function browserCheck(browser, origin, job) {
     if (part === 'axe') {
       await scan(page, label);
       if (route === '/talk/') {
-        const ids = await page.locator('section[id^="s-"]').evaluateAll(nodes => nodes.map(node => node.id));
+        const ids = await page.locator('section.talk-slide').evaluateAll(nodes => nodes.map(node => node.id));
         for (const id of ids.slice(1)) {
           await page.goto(`${origin}${route}#${id}`);
           await page.locator(`#${id}`).waitFor();

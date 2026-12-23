@@ -1,25 +1,44 @@
 ---
 import Stage from './Stage.astro';
 import { models, run, stages } from '../../data/run';
-const input = { name: 'RGB input', shape: `3 × ${run.imgSize} × ${run.imgSize}`, parameters: 0, operation: 'Supply the three normalised colour channels.' };
-const sequences = models.map(m => [input, ...stages[m.id]]);
-const number = (n: number) => n.toLocaleString('en-GB');
+const input = {name:'RGB input',shape:`3 × ${run.imgSize} × ${run.imgSize}`,parameters:0,operation:'Supply the three normalised colour channels.'};
+const sequences = models.map(m => [input,...stages[m.id]]);
+const number = (n:number) => n.toLocaleString('en-GB');
 ---
-<Stage id="shape-walk" plate="Plate 02 / Architecture" title="Walk through the layers" goal="Follow the size of each map and the number of maps as the photo passes through a model." challenge="Find the first stage where the two models produce the same shape. Compare the parameter counts.">
-  <figure slot="visual">
-    <svg data-sheets viewBox="0 0 340 230" role="img" aria-label="Three input sheets, one each for red, green and blue">
-      <g data-stack>{[0,1,2].map(i => <path d={`M ${28+i*3} ${133-i*3} l 110 -50 l 110 50 l -110 50 Z`} />)}</g>
-    </svg>
-    <figcaption>One sheet per channel. Width and height use the same scale at each stage. The gaps separate the sheets.</figcaption>
-  </figure>
+<Stage id="shape-walk" plate="Plate 02 / Architecture" title="Walk through the layers" goal="Move the light along the network to compare map size, channels and parameters." challenge="Find a shape that both models produce. Which model uses more parameters to reach it?">
+  <div slot="visual">
+    <div class="lab-buttons" data-interactive><button data-back>Previous</button><button data-next>Next stage</button><button data-reset>Reset</button></div>
+    {sequences.map((sequence,m) => <figure data-network={m} hidden={m!==0}>
+      <div class="network-field">
+        {sequence.map((s,i) => {
+          const dims = s.shape.split('×').map(Number);
+          const maps = dims.length===3 ? dims[0] : parseInt(s.shape,10);
+          const radius = dims.length===3 ? 42*dims[2]/run.imgSize : 3;
+          const depth = radius*.43;
+          const rise = Math.min(170,(maps-1)*1.15);
+          return <div class="network-stop" data-active={i===0?'':undefined}>
+            <svg viewBox="0 0 96 250" role="img" aria-label={`${s.name}, ${s.shape}`}>
+              <path class="network-base" d="M0 213h96" />
+              {Array.from({length:maps},(_,k) => {
+                const y = 191-rise*k/Math.max(1,maps-1);
+                return <path class="sheet-path" d={`M${48-radius} ${y} l${radius} ${-depth} ${radius} ${depth} ${-radius} ${depth} Z`} />;
+              })}
+              <circle cx="48" cy="213" r="4" />
+            </svg>
+            <span>{s.name}</span><small>{s.shape.replaceAll(' ','')}</small>
+          </div>;
+        })}
+      </div>
+      <figcaption>One sheet per channel. Map width and height share one scale. The gap between sheets varies so every stack fits.</figcaption>
+    </figure>)}
+    <label data-interactive>Stage<input data-step type="range" min="0" max={sequences[0].length-1} value="0" /></label>
+  </div>
   <div data-interactive>
     <label>Model<select>{models.map((m,i) => <option value={m.id} data-sequence={JSON.stringify(sequences[i])}>{m.name}</option>)}</select></label>
-    <label>Stage<input data-step type="range" min="0" max={sequences[0].length - 1} value="0" /></label>
-    <div class="lab-buttons"><button data-back>Previous</button><button data-next>Next</button><button data-reset>Reset</button></div>
-    <h3 data-name></h3><p class="lab-result" data-shape></p><p data-operation></p>
+    <h3 data-name></h3><p class="lab-result" data-shape></p>
     <label>Parameters so far<progress value="0" max="1"></progress></label><p data-count></p>
+    <details><summary>Operation at this stage</summary><p data-operation></p></details>
   </div>
-  <p>A tensor is an array of numbers. Read a shape as channels × height × width. A filter makes a new grid called a feature map. The head gives one score per class.</p>
   <details slot="strip"><summary>Read every stage in both models</summary>
     {models.map((m,i) => <div class="lab-table-wrap" tabindex="0" role="region" aria-label={`${m.name} stages`}><table>
       <caption>{m.name}</caption><thead><tr>{['Stage','Operation','Output','Parameters'].map(h => <th scope="col">{h}</th>)}</tr></thead>
@@ -27,5 +46,5 @@ const number = (n: number) => n.toLocaleString('en-GB');
       <tfoot><tr><th scope="row" colspan="3">Total</th><td>{number(m.parameters)}</td></tr></tfoot>
     </table></div>)}
   </details>
-  <p slot="note">A scratch convolution has 9 × input channels × output channels filter weights and one bias per output channel. Batch normalisation adds a scale and an offset per output channel. Together these give 9 × in × out + 3 × out trainable parameters. Running statistics are buffers. The ResNet18 stem gives 64 × 48 × 48 before max pooling.</p>
+  <div slot="note"><p>A tensor is an array of numbers. Read each shape as channels × height × width. Each filter makes a feature map. The head gives one score per class.</p><p>Each scratch convolution has 9 × input channels × output channels filter weights and one bias per output channel. Batch normalisation adds a scale and an offset per output channel. This gives 9 × in × out + 3 × out trainable parameters. Running statistics are buffers. The ResNet18 stem gives 64 × 48 × 48 before max pooling.</p></div>
 </Stage>

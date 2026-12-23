@@ -1,55 +1,55 @@
-import { Mesh, PlaneGeometry, ShaderMaterial, Vector2 } from 'three';
+import { Mesh, PlaneGeometry, ShaderMaterial, Vector2, Vector4 } from 'three';
 
 const fragmentShader = `
 varying vec2 st;
 uniform vec2 viewport, foot;
-uniform float clockTime, night, roomWidth;
+uniform vec4 headBox;
+uniform float clockTime, night, roomWidth, opening;
 
 float hash(vec2 p) {
-  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
-  p3 += dot(p3, p3.yzx + 33.33);
-  return fract((p3.x + p3.y) * p3.z);
+  vec3 p3 = fract(vec3(p.xyx)*0.1031);
+  p3 += dot(p3,p3.yzx+33.33);
+  return fract((p3.x+p3.y)*p3.z);
 }
 float box(vec2 p, vec2 halfSize, float feather) {
-  vec2 d = abs(p) - halfSize;
-  return 1.0 - smoothstep(-feather,feather,max(d.x,d.y));
+  vec2 d = abs(p)-halfSize;
+  return 1.0-smoothstep(-feather,feather,max(d.x,d.y));
 }
 float strip(float d, float w, float aa) {
-  return 1.0 - smoothstep(w,w+aa,abs(d));
+  return 1.0-smoothstep(w,w+aa,abs(d));
 }
 vec3 floorColour(vec2 q, vec2 tile, float aa) {
   vec3 wood = mix(vec3(0.19,0.135,0.113),vec3(0.36,0.241,0.155),
     exp(-2.5*length(q-vec2(-0.40,-0.10))));
   float seam = abs(fract(tile.x*0.35+0.31)-0.5);
   wood *= 0.91+0.09*smoothstep(0.004,0.032,seam);
-
-  // The floor foreshortens the round rug. Diamonds repeat along its border.
   vec2 rug = vec2((q.x+0.012)/0.52,(q.y+0.014)/0.088);
   float radius = length(rug);
   float fringe = smoothstep(0.012,0.05,abs(fract(q.x*85.0)-0.5));
   float rim = 1.0-smoothstep(0.99,1.045+0.015*fringe,radius);
   if (rim > 0.0) {
     float angle = atan(rug.y,rug.x);
-    float diamond = abs(fract(angle*4.45634+0.5)-0.5)*2.0 + abs(radius-0.835)*12.0;
+    float diamond = abs(fract(angle*4.45634+0.5)-0.5)*2.0+abs(radius-0.835)*12.0;
     float motif = 1.0-smoothstep(0.55,0.75,diamond);
     vec3 fibre = mix(vec3(0.307,0.176,0.132),vec3(0.47,0.309,0.194),motif);
     fibre += vec3(0.070,0.053,0.032)*
       (strip(radius-0.94,0.010,0.015)+strip(radius-0.727,0.009,0.015));
-    float weave = sin(radius*170.0);
-    fibre *= 1.0 + 0.027*weave*(1.0-smoothstep(0.006,0.03,fwidth(radius)));
+    fibre *= 1.0+0.027*sin(radius*170.0)*(1.0-smoothstep(0.006,0.03,fwidth(radius)));
     wood = mix(wood,fibre,rim*0.88);
   }
 
-  // Warm spill from outside the left edge, crossed by the window sash.
-  wood += vec3(0.12,0.060,0.020)*exp(-2.7*length(q-vec2(-0.58,-0.08)));
+  // Broad amber light from a low lamp outside the frame, including the weave.
+  vec2 pool = (q-vec2(-0.29,-0.031))*vec2(2.7,10.0);
+  float lamp = exp(-dot(pool,pool));
+  wood *= 1.0+0.17*lamp;
+  wood += vec3(0.093,0.047,0.014)*lamp;
   float beamX = q.x-0.27-1.15*q.y;
-  float pool = exp(-12.0*abs(beamX))*exp(-5.8*abs(q.y));
+  float light = exp(-12.0*abs(beamX))*exp(-5.8*abs(q.y));
   float sash = strip(beamX,0.008,0.016);
   float crossbar = strip(q.y+0.08+0.11*beamX,0.005,0.012);
-  wood += vec3(0.105,0.118,0.145)*pool*(1.0-0.77*max(sash,crossbar));
+  wood += vec3(0.105,0.118,0.145)*light*(1.0-0.77*max(sash,crossbar));
   wood *= 1.0-0.38*exp(-dot(q*vec2(3.7,31.0),q*vec2(3.7,31.0)));
 
-  // A small ochre ball and the loose end of its yarn.
   vec2 yarn = q-vec2(-0.415,-0.044);
   float thread = strip(yarn.y+0.021-0.006*sin(yarn.x*95.0),0.001,aa+0.001);
   wood = mix(wood,vec3(0.43,0.272,0.149),thread*smoothstep(0.0,0.018,yarn.x)*
@@ -70,21 +70,32 @@ void main() {
     float warm = exp(-1.25*length(q-vec2(-0.60,0.29)));
     vec3 room = mix(vec3(0.105,0.087,0.092),vec3(0.42,0.267,0.171),warm);
     room += vec3(0.11,0.053,0.018)*exp(-3.8*length(q-vec2(-0.49,0.33)));
-    vec2 win = q-vec2(0.29,0.57);
-    win.x += 0.035*win.y;
-    win.y -= 0.055*win.x;
+
+    // The opening pane surrounds the dog's projected upper head. The extra
+    // pane is on its right. Both cross rails fall outside the head box.
+    vec2 hc = (headBox.xy+headBox.zw)*0.5;
+    vec2 clearPane = max((headBox.zw-headBox.xy)*0.5,vec2(0.085,0.075))+vec2(0.030,0.035);
+    vec2 centre = mix(vec2(0.29,0.57),hc+vec2(0.043,0.018),opening);
+    vec2 pane = mix(vec2(0.145,0.253),clearPane+vec2(0.065,0.105),opening);
+    vec2 win = q-centre;
     room += vec3(0.08,0.10,0.13)*exp(-4.8*length(win));
-    room = mix(room,vec3(0.14,0.115,0.113),box(win,vec2(0.167,0.276),edge));
-    room = mix(room,vec3(0.38,0.32,0.29),box(win,vec2(0.159,0.269),edge));
-    room = mix(room,vec3(0.081,0.083,0.095),box(win,vec2(0.155,0.265),edge));
-    vec3 sky = mix(vec3(0.66,0.59,0.55),vec3(0.23,0.37,0.51),smoothstep(-0.26,0.19,win.y));
-    float ridge = -0.165+0.013*sin(win.x*27.0)+0.009*sin(win.x*53.0);
-    sky = mix(vec3(0.25,0.31,0.36),sky,smoothstep(ridge-edge,ridge+edge,win.y));
-    float bars = max(strip(win.x,0.004,edge),strip(abs(win.y)-0.093,0.0035,edge));
-    room = mix(room,mix(sky,vec3(0.135,0.146,0.155),bars),box(win,vec2(0.145,0.253),edge));
+    room = mix(room,vec3(0.14,0.115,0.113),box(win,pane+0.022,edge));
+    room = mix(room,vec3(0.38,0.32,0.29),box(win,pane+0.014,edge));
+    room = mix(room,vec3(0.081,0.083,0.095),box(win,pane+0.009,edge));
+    vec2 skyUV = win/pane;
+    vec3 sky = mix(vec3(0.63,0.56,0.52),vec3(0.23,0.37,0.51),smoothstep(-1.0,0.80,skyUV.y));
+    float ridge = -0.67+0.055*sin(win.x*27.0)+0.035*sin(win.x*53.0);
+    sky = mix(vec3(0.25,0.31,0.36),sky,smoothstep(ridge-edge,ridge+edge,skyUV.y));
+    float mullion = mix(0.0,clearPane.x-0.043,opening);
+    float upper = mix(0.093,clearPane.y-0.018,opening);
+    float lower = mix(-0.093,-clearPane.y-0.018,opening);
+    float bars = max(strip(win.x-mullion,0.004,edge),
+      max(strip(win.y-upper,0.0035,edge),strip(win.y-lower,0.0035,edge)));
+    room = mix(room,mix(sky,vec3(0.135,0.146,0.155),bars),box(win,pane,edge));
     room = mix(room,vec3(0.32,0.27,0.23),
-      box(win+vec2(0.0,0.277),vec2(0.179,0.006),edge));
-    float shaftX = q.x-0.29-0.53*(q.y-0.44);
+      box(win+vec2(0.0,pane.y+0.024),vec2(pane.x+0.034,0.006),edge));
+
+    float shaftX = q.x-centre.x-0.53*(q.y-centre.y+0.13);
     float shaft = exp(-16.0*abs(shaftX))*(1.0-smoothstep(0.28,0.50,q.y));
     if (q.y < horizon) room = floorColour(q,floorUV,edge);
     room += vec3(0.107,0.118,0.127)*shaft;
@@ -108,7 +119,8 @@ void main() {
 export class Backdrop {
   private readonly uniforms = {
     viewport: { value: new Vector2(1, 1) }, foot: { value: new Vector2() },
-    clockTime: { value: 0 }, night: { value: 0 }, roomWidth: { value: 1 },
+    headBox: { value: new Vector4(0.1, 0.35, 0.35, 0.65) },
+    clockTime: { value: 0 }, night: { value: 0 }, roomWidth: { value: 1 }, opening: { value: 0 },
   };
   private readonly geometry = new PlaneGeometry(2, 2);
   private readonly material = new ShaderMaterial({
@@ -124,12 +136,15 @@ export class Backdrop {
     this.object.renderOrder = -10;
   }
 
-  set(w: number, h: number, x: number, y: number, scale: number, time: number, night: number): void {
+  set(w: number, h: number, x: number, y: number, scale: number, time: number,
+    night: number, opening: number, head: Vector4): void {
     this.uniforms.viewport.value.set(w, h);
     this.uniforms.foot.value.set(x, y);
     this.uniforms.roomWidth.value = Math.max(0.05, scale);
     this.uniforms.clockTime.value = time;
     this.uniforms.night.value = night;
+    this.uniforms.opening.value = opening;
+    this.uniforms.headBox.value.copy(head);
   }
 
   dispose(): void {

@@ -25,6 +25,7 @@ const trainingStep = excerpt.map(line => line.slice(indent)).join("\n");
 const fmt = (n: number) => n.toLocaleString("en-GB");
 const [scratch, resnet] = models;
 const first = camCases[0];
+const error = mistakeCases[1];
 const head = stages.resnet.at(-1)!;
 const features = (head.parameters - run.classes.length) / run.classes.length;
 const partitions = [
@@ -32,10 +33,10 @@ const partitions = [
   ["Validate", run.split.val, "Keep the best checkpoint."],
   ["Test", run.split.test, "Count the final answers."],
 ] as const;
-const gapNumerator = run.netGain * 100;
-function gcd(a: number, b: number): number { return b ? gcd(b, a % b) : a; }
-const divisor = gcd(gapNumerator, run.split.test);
-const fraction = `${Math.floor(run.gapPoints)} ${gapNumerator % run.split.test / divisor}/${run.split.test / divisor}`;
+const whole = Math.floor(run.gapPoints);
+if (6 * (run.netGain * 100 - whole * run.split.test) !== run.split.test) throw Error("Review the exact fraction on slide 2.");
+const exactGap = `${whole}⅙`;
+const side = run.cam.side;
 ---
 <Base title="Cats and dogs in 16 slides" description="Follow one test crop through a PyTorch experiment. Compare both models and inspect the saved Grad-CAM maps." route="/talk/">
   <div class="talk" data-talk role="region" aria-label="Cats and dogs presentation" tabindex="-1">
@@ -53,9 +54,15 @@ const fraction = `${Math.floor(run.gapPoints)} ${gapNumerator % run.split.test /
 
       <Slide slide={slides[1]}>
         <div class="deck-grid four verdict">
-          {models.map(m => <div class:list={["deck-card", m.id]}><b class="value">{m.correct}</b><h3>{m.name}</h3><p>Correct answers out of {m.total}.</p></div>)}
-          <div class="deck-card inspect"><b class="value">{run.netGain}</b><h3>More right</h3><p>Net difference in the totals.</p></div>
-          <div class="deck-card"><b class="value fraction">{fraction}</b><h3>Percentage points</h3><p>Exact accuracy gap.</p></div>
+          {models.map(m => <div class:list={["deck-card", m.id]}><b class="value">{m.correct}</b><h3>{m.name}</h3><p>Correct out of {m.total}.</p></div>)}
+          <div class="deck-card inspect"><b class="value">{run.netGain}</b><h3>More right</h3><p>Net gain on this test.</p></div>
+          <div class="deck-card"><b class="value" aria-label={`${whole} and one sixth`}>{exactGap}</b><h3>Percentage points</h3><p>Exact accuracy gap.</p></div>
+        </div>
+        <div class="verdict-bars">
+          {models.map(m => <div class={m.id}><strong>{m.name}</strong>
+            <svg viewBox={`0 0 ${m.total} 18`} preserveAspectRatio="none" role="img" aria-label={`${m.correct} correct out of ${m.total}`}>
+              <rect width={m.total} height="18" fill="#e1e5e7"/><rect class="accuracy-fill" width={m.correct} height="18"/>
+            </svg><b>{m.percent.toFixed(1)}%</b></div>)}
         </div>
         <p class="slide-band">One split, one seed. Validation selected each model’s checkpoint.</p>
       </Slide>
@@ -89,8 +96,7 @@ const fraction = `${Math.floor(run.gapPoints)} ${gapNumerator % run.split.test /
           <div class="deck-card dark-panel"><p class="slide-label">Pretrained backbone</p><b class="value">{fmt(run.backboneParameters)}</b><h3>Parameters for finding features</h3>
             <svg class="residual" viewBox="0 0 454 135" role="img" aria-label="The input flows through convolutions and a shortcut. The block adds the two outputs.">
               <path d="M40 78H125 M75 78V25H371V78 M294 78H405" fill="none" stroke="#ffce80" stroke-width="3"/>
-              <rect x="125" y="54" width="169" height="48" fill="#43515c"/>
-              <circle cx="371" cy="78" r="15" fill="#ffce80"/>
+              <rect x="125" y="54" width="169" height="48" fill="#43515c"/><circle cx="371" cy="78" r="15" fill="#ffce80"/>
               <g fill="white" font-size="19"><text x="0" y="113">Input</text><text x="147" y="85">Convolutions</text><text x="176" y="19">Shortcut</text><text x="390" y="113">Output</text></g>
               <text x="371" y="85" text-anchor="middle" fill="#1f2a33" font-size="24">+</text>
             </svg>
@@ -115,8 +121,8 @@ const fraction = `${Math.floor(run.gapPoints)} ${gapNumerator % run.split.test /
       </Slide>
 
       <Slide slide={slides[8]}>
-        <div class="deck-grid two"><AnswerField model="scratch" /><AnswerField model="resnet" /></div>
-        <p class="slide-band"><strong>One mark per answer.</strong> Circles show correct answers. Crosses show errors. Each field groups its own results. Positions do not identify photos.</p>
+        <div class="deck-grid two field-pair"><AnswerField model="scratch" /><AnswerField model="resnet" /></div>
+        <p class="slide-band">Each mark represents one answer. Circles are right. Brick crosses are wrong. Each model’s answers are grouped by outcome.</p>
       </Slide>
 
       <Slide slide={slides[9]}>
@@ -126,27 +132,51 @@ const fraction = `${Math.floor(run.gapPoints)} ${gapNumerator % run.split.test /
       </Slide>
 
       <Slide slide={slides[10]} photo={4}>
-        <div class="deck-grid three gallery">
-          {mistakeCases.slice(0, 2).map(m => <Plate id={4} variant={`tile-${m.column}`} label={`Fig. 4 · ${m.actual} called ${m.predicted} · ${m.score}% rounded`} alt={`Error ${m.column}. The full resized square shows a cat.`} />)}
-          <div class="deck-card inspect"><h3>The most confident errors come first</h3><p>The strip ranks ResNet18’s wrong answers by score before rounding.</p><p>Each photo shows the resized square. The model saw its centre crop.</p></div>
-        </div><p class="slide-band">Rounded test accuracy selected ResNet18 for this gallery.</p>
+        <div class="deck-grid guided mistake-plate">
+          <Plate id={4} variant={`tile-${error.column}`} label={`Fig. 4 · Tile ${error.column} · Full resized view`} alt="A cat stands among leaves in the second error tile." />
+          <div class="deck-card inspect"><p class="slide-label">Folder label {error.actual} · Predicted {error.predicted}</p>
+            <b class="value">{error.score}%</b><h3>Rounded Dog score</h3>
+            <p>The first two errors in the strip both round to this value. The script ranks errors before rounding.</p>
+            <p class="rule-note">The model saw the centre crop of this square.</p>
+          </div>
+        </div>
+        <p class="slide-band">Rounded test accuracy selected ResNet18 for this gallery.</p>
       </Slide>
 
-      <Slide slide={slides[11]}>
-        <ol class="deck-grid four steps">
-          <li class="deck-card"><span class="disc">1</span><h3>Select</h3><p>Take the predicted class score before softmax.</p></li>
-          <li class="deck-card"><span class="disc">2</span><h3>Trace</h3><p>Compute the gradient of that score at each location in <code>{run.cam.layer}</code>.</p></li>
-          <li class="deck-card inspect"><span class="disc">3</span><h3>Weight</h3><p>Average each channel’s gradients. Multiply its map by that weight.</p></li>
-          <li class="deck-card"><span class="disc">4</span><h3>Combine</h3><p>Add the maps. Keep positive values and resize the result to the crop.</p></li>
-        </ol><p class="slide-band">For the first dog, Grad-CAM traces the <strong>{first.predicted} score</strong>.</p>
+      <Slide slide={slides[11]} photo={5}>
+        <ol class="deck-grid four steps cam-steps">
+          <li class="deck-card"><h3>1. Select</h3><p>Take the predicted class score before softmax.</p>
+            <div class="step-art score-art"><strong>{first.predicted}</strong><span>Selected logit</span></div>
+          </li>
+          <li class="deck-card"><h3>2. Trace</h3><p>Find the gradient at each location in <code>{run.cam.layer}</code>.</p>
+            <svg class="step-art" viewBox="0 0 150 120" role="img" aria-label="Schematic. Each cell in one channel has a derivative of the class score.">
+              {Array.from({length: side ** 2}, (_, i) => {
+                const x = 23 + i % side * 35;
+                const y = 7 + Math.floor(i / side) * 35;
+                return <g><rect x={x} y={y} width="33" height="33" fill="#dae1e3"/><text x={x + 16.5} y={y + 24} text-anchor="middle" font-size="23" fill="#455462">∂</text></g>;
+              })}
+            </svg>
+          </li>
+          <li class="deck-card inspect"><h3>3. Weight</h3><p>Average each channel’s gradients. Multiply its map by that weight.</p>
+            <svg class="step-art" viewBox="0 0 150 120" role="img" aria-label="Schematic of feature maps. Each channel gets one weight.">
+              {[0,1,2].map(i => <g transform={`translate(${10 + 13 * i} ${16 + 15 * i})`}>
+                <path d="M0 28 58 0 102 20 44 48Z" fill={["#657381","#9ca9b0","#f5d296"][i]} stroke="#455462" stroke-width="2"/>
+                <path d="M19 19 63 39 M38 10 82 30 M15 35 73 7 M29 41 87 13" stroke="#455462" fill="none"/>
+              </g>)}
+            </svg>
+          </li>
+          <li class="deck-card"><h3>4. Combine</h3><p>Add the maps. Keep positive values and resize.</p>
+            <Plate id={5} variant="overlay-1" label="Fig. 5 · Result" alt="The saved overlay for the Cat score on the first dog." />
+          </li>
+        </ol><p class="slide-band">For this dog, the map traces the <strong>{first.predicted} score</strong>. The middle drawings show the operations.</p>
       </Slide>
 
       <Slide slide={slides[12]} photo={5}>
         <div class="deck-grid three gallery">
-          <Plate id={5} variant="input-1" grid label={`Fig. 5 · Crop with ${run.cam.side} × ${run.cam.side} grid`} alt="Dog crop with the nine spatial regions of the map marked." />
+          <Plate id={5} variant="input-1" grid label={`Fig. 5 · Crop with ${side} × ${side} grid`} alt="Dog crop with the nine spatial regions of the map marked." />
           <Plate id={5} variant="overlay-1" label="Fig. 5 · Saved Cat overlay" alt={first.observation} />
           <div class="deck-card inspect"><p class="slide-label">Actual {first.actual} · Predicted {first.predicted}</p><b class="value">{first.score}%</b><h3>Rounded Cat score</h3><p>The warmest region lies on the background to the right.</p></div>
-        </div><p class="slide-band">The overlay enlarges just {run.cam.side ** 2} locations. The saved example gives one model’s answer.</p>
+        </div><p class="slide-band">The overlay enlarges just {side ** 2} locations. The saved example gives one model’s answer.</p>
       </Slide>
 
       <Slide slide={slides[13]} photo={5}>
@@ -158,10 +188,10 @@ const fraction = `${Math.floor(run.gapPoints)} ${gapNumerator % run.split.test /
       </Slide>
 
       <Slide slide={slides[14]}>
-        <div class="deck-grid three">
-          <div class="deck-card inspect"><span class="disc">1</span><h3>Same test</h3><p>On {run.split.test} photos, ResNet18 got {run.netGain} more right in total.</p></div>
-          <div class="deck-card"><span class="disc">2</span><h3>Different recipes</h3><p>Size, starting weights, learning rates and training time in epochs all differed.</p></div>
-          <div class="deck-card"><span class="disc">3</span><h3>One split, one seed</h3><p>A different set of photos or a different shuffle could change the gap.</p></div>
+        <div class="deck-grid three scope-cards">
+          <div class="deck-card inspect"><b class="value">{run.split.test}</b><h3>Same test photos</h3><p>ResNet18 got {run.netGain} more right in total.</p></div>
+          <div class="deck-card"><b class="value">{scratch.epochs} / {resnet.epochs}</b><h3>Training epochs</h3><p>Scratch CNN first, ResNet18 second. Size, starting weights and learning rates also differed.</p></div>
+          <div class="deck-card"><b class="value">1</b><h3>Split and seed</h3><p>A different set of photos or a different shuffle could change the gap.</p></div>
         </div><p class="slide-band">Validation chose each checkpoint. Rounded test accuracy chose the gallery model.</p>
       </Slide>
 

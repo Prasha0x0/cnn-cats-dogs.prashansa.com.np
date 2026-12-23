@@ -75,8 +75,10 @@ function sample(box,average) {
   });
 }
 const pixels=sample(photoBox,true);
-// The figure prints part of its lower title over 117 floor pixels. Mirror the three rows above them.
-for(let r=93;r<96;r++) for(let c=29;c<=67;c++) pixels[r*96+c]=pixels[(185-r)*96+c];
+// Mirror the clean rows above the caption in every displayed use of the crop.
+// recoverMap reads the original figure directly.
+for(let r=93;r<=95;r++) for(let c=29;c<=67;c++)
+  pixels[r*side+c]=pixels[(185-r)*side+c];
 const photoPoints=pixels.map((c,i)=>point((i%96-47.5)*.022,(95-Math.floor(i/96))*.022+.045,0,c));
 
 // Continuous extension of the Matplotlib jet lookup table.
@@ -107,7 +109,7 @@ function recoverMap() {
   const photo=sample(photoBox,false),overlay=sample(overlayBox,false);
   const target=overlay.map((c,i)=>c.map((v,j)=>(v-(1-alpha)*photo[i][j])/alpha));
   // Part of the lower panel title covers the last rows of the photo.
-  // Keep these pixels in the photo and full residual. Omit them from the fit.
+  // The full residual uses the original raster. Omit the caption from the fit.
   const clean=seq(N,i=>Math.floor(i/96)<93 || i%96<29 || i%96>67);
   // Initialize at knot centres. Refine all nine coefficients against every pixel in RGB space.
   const values=seq(9,k=>{
@@ -314,6 +316,58 @@ function sculpt(dog,count){
   for(let y=minY;y<maxY;y+=fine) for(let x=-.35;x<.31;x+=fine) for(let z=.17;z<.63;z+=fine){
     candidate(x+random()*fine,y+random()*fine,z+random()*fine,fine,true);
   }
+  // Approximate a surface Voronoi cell in each sample's tangent plane.
+  // Equal-angle sectors give an area-weighted centroid without resampling
+  // the fur from a noisy set of candidate positions.
+  function relaxCoat(samples) {
+    const fixed=new Set(['eye','nose','tag','collar']);
+    const width=.073;
+    const key=(x,y,z)=>(x+64)*32768+(y+16)*256+z+64;
+    const rays=seq(24,i=>[Math.cos(i*tau/24),Math.sin(i*tau/24)]);
+    for(let pass=0;pass<5;pass++){
+      const buckets=new Map();
+      for(const q of samples){
+        const k=key(Math.floor(q.x/width),Math.floor(q.y/width),Math.floor(q.z/width));
+        if(!buckets.has(k)) buckets.set(k,[]);
+        buckets.get(k).push(q);
+      }
+      const updates=samples.map(q=>{
+        if(fixed.has(q.m.id)) return;
+        const n=q.n;
+        const u=unit(Math.abs(n[1])<.85?[n[2],0,-n[0]]:[0,n[2],-n[1]]);
+        const v=[n[1]*u[2]-n[2]*u[1],n[2]*u[0]-n[0]*u[2],n[0]*u[1]-n[1]*u[0]];
+        const radii=rays.map(()=>width/2);
+        const gx=Math.floor(q.x/width),gy=Math.floor(q.y/width),gz=Math.floor(q.z/width);
+        for(let x=-1;x<=1;x++) for(let y=-1;y<=1;y++) for(let z=-1;z<=1;z++){
+          const bucket=buckets.get(key(gx+x,gy+y,gz+z));
+          if(!bucket) continue;
+          for(const other of bucket){
+            if(other===q || dot(q.n,other.n)<.48) continue;
+            const delta=[other.x-q.x,other.y-q.y,other.z-q.z];
+            const d2=dot(delta,delta);
+            if(d2>width*width) continue;
+            const a=dot(u,delta),b=dot(v,delta);
+            for(let j=0;j<rays.length;j++){
+              const along=a*rays[j][0]+b*rays[j][1];
+              if(along>0) radii[j]=Math.min(radii[j],d2/(2*along));
+            }
+          }
+        }
+        let su=0,sv=0,area=0;
+        for(let j=0;j<rays.length;j++){
+          const r=radii[j],sector=r*r;
+          su+=sector*r*rays[j][0];sv+=sector*r*rays[j][1];area+=sector;
+        }
+        const delta=u.map((t,k)=>.54*(su*t+sv*v[k])/area);
+        let x=q.x+delta[0],y=q.y+delta[1],z=q.z+delta[2];
+        const d=field(x,y,z),nn=normal(x,y,z);
+        x-=d*nn[0];y-=d*nn[1];z-=d*nn[2];
+        const m=field(x,y,z,true);
+        if(m.id===q.m.id) return {x,y,z,m,n:nn};
+      });
+      updates.forEach((move,i)=>{if(move) Object.assign(samples[i],move);});
+    }
+  }
   candidates.sort((a,b)=>a.rank-b.rank);
   // Dart throwing with a smaller exclusion radius on the face.
   const cells=new Map(), result=[],cell=.046;
@@ -321,7 +375,7 @@ function sculpt(dog,count){
   for(const radius of [dog ? 0.047:.036,dog ? 0.04:.03,.024,.016,.008,0]){
     for(const q of candidates){
       if(q.used) continue;
-      const {x,y,z,m,n,detail}=q,r=radius/detail;
+      const {x,y,z,detail}=q,r=radius/detail;
       const cx=Math.floor(x/cell),cy=Math.floor(y/cell),cz=Math.floor(z/cell);
       const key=(dx,dy,dz)=>(cx+dx+64)*16384+(cy+dy+1)*128+cz+dz+64;
       let near=false;
@@ -334,17 +388,22 @@ function sculpt(dog,count){
       const key0=key(0,0,0);
       if(!cells.has(key0)) cells.set(key0,[]);
       cells.get(key0).push(q);
-      const keyLight=Math.max(0,dot(n,light)), rim=Math.max(0,dot(n,right))**2;
-      const clearance=field(x+.09*n[0],y+.09*n[1],z+.09*n[2]);
-      const ao=.76+.24*clamp(clearance/.09),ambient=.59+.10*clamp(y/1.6)+.07*n[1];
-      const variation=.976+.048*random(), j=(random()-.5)*.009/detail;
-      const coat=material(dog,m,x,y,z);
-      const c=coat.map((v,i)=>v*ao*variation*(ambient+keyLight*[.45,.36,.29][i])+rim*[16,26,42][i]);
-      result.push(point(x+n[0]*j+(dog ? 0.47:-.57),Math.max(.01,y+n[1]*j),z+n[2]*j,c, (dog?143:125)/Math.sqrt(detail)));
-      if(result.length===count) return result;
+      result.push({...q,variation:.976+.048*random(),j:(random()-.5)*.009/detail});
+      if(result.length===count) {
+        relaxCoat(result);
+        return result.map(shade);
+      }
     }
   }
   throw Error('Surface has too few samples');
+  function shade({x,y,z,n,m,detail,j,variation}) {
+    const keyLight=Math.max(0,dot(n,light)), rim=Math.max(0,dot(n,right))**2;
+    const clearance=field(x+.09*n[0],y+.09*n[1],z+.09*n[2]);
+    const ao=.76+.24*clamp(clearance/.09),ambient=.59+.10*clamp(y/1.6)+.07*n[1];
+    const coat=material(dog,m,x,y,z);
+    const c=coat.map((v,i)=>v*ao*variation*(ambient+keyLight*[.45,.36,.29][i])+rim*[16,26,42][i]);
+    return point(x+n[0]*j+(dog ? 0.47:-.57),Math.max(.01,y+n[1]*j),z+n[2]*j,c, (dog?143:125)/Math.sqrt(detail));
+  }
 }
 // Whiskers trace six tapered arcs tangent to the whisker pads.
 function whiskers() {
@@ -424,13 +483,84 @@ means.forEach((mean,m)=>{
   }
 });
 state('pooled',pooled,.013,[label('means','256 map averages',0,2.2,0)]);
-const scores=[];
-for(const x of [-.68,.68]) for(let j=0;j<N/2;j++){
-  const row=Math.floor(j/96),t=row/47,a=tau*((j%96)+.5*(row%2))/96;
-  const r=.36+.09*Math.cos(t*tau)+.038*Math.cos(tau*3*t);
-  scores.push(point(x+r*Math.cos(a),.11+1.51*t,r*Math.sin(a),blend([104,123,137],[246,220,177],.25+.55*t+.16*Math.cos(a+2)),118));
+// Each row describes the left half of a 24-cell portrait.
+// The right half shares its silhouette. The dog has a chestnut patch.
+const catMask=[
+  '..g.........', '..gg........', '..gpg.......', '..gppg......',
+  '..gpppg.....', '..gpppgggggg', '..ggppggsgsg', '..ggggggsgss',
+  '.ggggggggsgs', '.sgggggggggg', '.ssggbkkgggg', '.gggbGkGGggg',
+  '.gggggGGgggg', '.ssggggggggc', '.ggggggcmcpp', 'wwwggcmmmmmp',
+  '.ggwwcmmmtmt', 'wwggggmmmmtt', '...ggggccccc', '....gggccccc',
+  '......ggcccc', '.........ccc',
+];
+const dogMask=[
+  '........cccc', '......cccccc', '....bbcccccc', '...bbbcccccc',
+  '..bbbccccccc', '.bbbbscccccc', '.bbbbscccccc', 'bbbdbsccggcc',
+  'bbdbsccccccc', 'bbdbscckkccc', 'bbdbsckkkccc', 'bbdbsccbbccc',
+  'bbdbscccccmm', '.bbbsccmmnnn', '.bbbsccmmmnn', '..bbscmmmmmt',
+  '..bbsccmtmmt', '...b.ccmmttm', '......ccmmmm', '.......ccccc',
+  '.......eeeee', '.........eee',
+];
+const pixelColors={
+  g:palette.ginger,s:palette.stripe,p:palette.pink,c:palette.ivory,m:[244,226,190],
+  t:[118,81,55],G:[138,179,110],k:palette.black,b:palette.brown,
+  d:[103,64,46],n:[55,43,40],w:[219,203,177],e:palette.teal,h:[255,246,218]
+};
+function portrait(dog){
+  const rows=dog?dogMask:catMask,cells=[],cellsWide=24, pitch=.064;
+  const blazeEdge=[11,12,13,13,14,14,14,13,13,13,13,14,15,16,17,18,18,19];
+  for(let r=0;r<rows.length;r++) {
+    assert.equal(rows[r].length,cellsWide/2);
+    for(let x=0;x<cellsWide;x++){
+      const mirror=Math.min(x,23-x);
+      const ink=rows[r][mirror];
+      if(ink==='.') continue;
+      const ear=dog?mirror<6&&r<18:r<7&&mirror<8;
+      let rgb=pixelColors[ink];
+      if(dog && ink==='c' && r<blazeEdge.length && x>=blazeEdge[r]) rgb=palette.tan;
+      if(dog && ink==='g') rgb=x>11?palette.biscuit:[224,208,181];
+      if(dog && r===11 && mirror>5 && ink==='b') rgb=[138,102,71];
+      if(!dog && ink==='p' && r<7 && mirror<r-1) rgb=[186,113,99];
+      if(!dog && ink==='c' && r>17) rgb=[232,209,174];
+      if(dog && r===21 && mirror===11) rgb=palette.brass;
+      const cheek=ink==='m'||(!dog&&ink==='c'&&r>=13);
+      const nose=dog?ink==='n':ink==='p'&&r>=13;
+      const mound=clamp(1-((x-11.5)/12)**2-((r-12)/14)**2);
+      const z=(ear?-.085:.035)+.085*mound+(cheek ? .075 : 0)+(nose ? .142 : 0);
+      const fold=ear && dog ? .09*Math.cos((mirror+1)*.87+r*.13) : 0;
+      const light=.95-.065*(x/23)-.045*(r/21)+.09*mound+fold;
+      const glint=dog?r===9&&(x===7||x===15):r===11&&(x===6||x===17);
+      cells.push({x,y:r,z,c:rgb.map(v=>v*light),glint});
+    }
+  }
+  const points=[];
+  cells.forEach(({x,y,z,c,glint},i)=>{
+    const total=N/2;
+    const slots=Math.floor((i+1)*total/cells.length)-Math.floor(i*total/cells.length);
+    assert.ok(slots>=9);
+    const cx=(dog ? .825 : -.825)+(x-11.5)*pitch,cy=1.13+(10.5-y)*pitch;
+    // Nine regular samples make the front face. The rest describe the shallow return edges.
+    for(let j=0;j<slots;j++){
+      let dx,dy,dz=0,rgb=c;
+      if(j<9) {
+        dx=(j%3-1)/3;dy=(Math.floor(j/3)-1)/3;
+        if(glint && (j===6||j===7)) rgb=pixelColors.h;
+      }
+      else {
+        const edge=(j-9)%4, along=((Math.floor((j-9)/4)+i)%3-1)/3;
+        dx=edge<2?(edge?1:-1)/3:along;
+        dy=edge>=2?(edge===3?1:-1)/3:along;
+        dz=-.028-.018*Math.floor((j-9)/4);
+        rgb=c.map(v=>.76*v);
+      }
+      points.push(point(cx+dx*pitch,cy+dy*pitch,z+dz,rgb,128));
+    }
+  });
+  assert.equal(points.length,N/2);
+  return points;
 }
-state('scores',scores,.025,[label('cat','Cat',-.68,1.84,0),label('dog','Dog',.68,1.84,0)]);
+const scores=[...portrait(false),...portrait(true)];
+state('scores',scores,.029,[label('cat','Cat',-.825,.20,0),label('dog','Dog',.825,.20,0)]);
 
 // Recover integer counts from the published metrics alongside the figure.
 async function loadCounts() {
@@ -568,11 +698,19 @@ function splat(s,angle,w,h){
 }
 async function preview(){
   const w=380,h=274,footer=35,tiles=[];
-  const captions=['Front','35° left','35° right','One test photo','Block 1 · 4 sheets','Block 2 · 16 sheets','Block 3 · 64 sheets','Block 4 · 256 sheets','256 averages','Cat     /     Dog',hits.join(' right     /     ')+' right','ResNet18 · Grad-CAM'];
+  const captions=['Front','35° left','35° right','One test photo','Block 1 · 4 sheets','Block 2 · 16 sheets','Block 3 · 64 sheets','Block 4 · 256 sheets','256 averages','Two possible answers',hits.join(' right     /     ')+' right','ResNet18 · Grad-CAM'];
   for(let i=0;i<12;i++){
     const s=states[Math.max(0,i-2)],angle=i===1?-35:i===2?35:s.id==='relief'?25:s.id.startsWith('block')?-9:0;
     const left=(i%3)*w,top=Math.floor(i/3)*(h+footer);
     tiles.push({input:splat(s,angle,w,h),raw:{width:w,height:h,channels:3},left,top});
+    if(s.id==='scores') {
+      const labels=s.labels.map(({text,at:[x,y,z]})=>{
+        const scale=h*.39*6/(6-z);
+        return '<text x="'+(w*.5+x*scale)+'" y="'+(h*.49-(y-1.03)*scale)+'">'+text+'</text>';
+      }).join('');
+      const art='<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'"><g text-anchor="middle" font-family="sans-serif" font-size="13" fill="#e3dac9">'+labels+'</g></svg>';
+      tiles.push({input:Buffer.from(art),left,top});
+    }
     const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+footer+'"><path d="M16 1H364" stroke="#39404a"/><text x="16" y="23" font-family="sans-serif" font-size="13" fill="#d9d2c4">'+captions[i]+'</text></svg>';
     tiles.push({input:Buffer.from(svg),left,top:top+h});
   }

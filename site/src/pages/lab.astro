@@ -10,29 +10,29 @@ import entry from '../scripts/lab/index.ts?worker&url';
 import '../styles/lab.css';
 
 const activities = [
-  ['convolution', 'Convolution'], ['shape-walk', 'Shape walk'],
-  ['augmentation', 'Augmentation'], ['matrix', 'Test counts'],
-  ['grad-cam', 'Grad-CAM'], ['curves', 'Learning curves']
+  ['convolution','Convolution','M9 9h30v30H9z M19 9v30m10-30v30M9 19h30M9 29h30'],
+  ['shape-walk','Shape walk','M4 25l20-9 20 9-20 9z M4 31l20 9 20-9 M4 19l20-9 20 9'],
+  ['augmentation','Augmentation','M6 14h27v26H6z M16 11l21-5 6 24-7 2 M9 35l8-10 5 6 4-4 4 6'],
+  ['matrix','Test counts','M7 8h12v12H7z M28 8h12v12H28z M7 28h12v12H7z M34 26l8 8-8 8-8-8z'],
+  ['grad-cam','Grad-CAM','M5 10h38v28H5z M23 6v36 M28 29l5-10 6 7'],
+  ['curves','Learning curves','M7 6v34h36 M11 30l7-12 7 6 7-11 9-4 M11 34l8-3 7 2 7-4 8-3']
 ];
 ---
-<Base title="The photo lab" route="/lab/" description="Follow a pixel, change a training view and inspect the evidence from two cat and dog classifiers.">
+<Base title="The photo lab" route="/lab/" description="Follow a pixel, change a training view and inspect the answers of two cat and dog models.">
   <div class="lab">
     <header class="lab-intro">
-      <h1>The photo lab</h1>
-      <p>What changes when you move a filter by one pixel? Start with a photo, then follow the shapes, answers and mistakes of two models.</p>
+      <div><h1>The photo lab</h1><p>Start at the rim of a dog's ear. Follow one pixel, roll a new crop or look inside a model's mistake.</p></div>
+      <nav class="lab-proof" aria-label="Preview the six activities">
+        {activities.map(([id,name,path],i) => <a href={`#${id}`} aria-label={`Open ${name}`}>
+          <svg viewBox="0 0 48 48" aria-hidden="true"><path d={path} /></svg><span>0{i+1}</span>
+        </a>)}
+      </nav>
     </header>
     <div class="lab-layout">
       <nav class="lab-index" aria-label="Activity index">
-        {activities.map(([id, name], i) => <a href={`#${id}`}><small>0{i + 1}</small>{name}</a>)}
+        {activities.map(([id,name],i) => <a href={`#${id}`}><small>0{i+1}</small>{name}<i aria-hidden="true"></i></a>)}
       </nav>
-      <div class="lab-stages">
-        <Convolution />
-        <ShapeWalk />
-        <Augmentation />
-        <MatrixExplorer />
-        <CamReveal />
-        <CurveViewer />
-      </div>
+      <div class="lab-stages"><Convolution /><ShapeWalk /><Augmentation /><MatrixExplorer /><CamReveal /><CurveViewer /></div>
     </div>
   </div>
   <script is:inline type="module" src={entry}></script>

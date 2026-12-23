@@ -2,25 +2,24 @@
 import Stage from './Stage.astro';
 import { imageRegistry } from '../../assets/generated/registry';
 import { figureMeta, models } from '../../data/run';
-const plots = imageRegistry[2];
-const steps = [
-  ['loss','Read the two scales','An epoch is one pass through the training set. Read epochs across the bottom. Read cross-entropy loss up the side. Lower loss means a smaller penalty.','axes'],
-  ['loss','Find the early rise','Follow the solid blue line from epoch one to epoch two. The scratch CNN gave the validation photos a larger average penalty. Its loss then generally fell.','early'],
-  ['accuracy','Find the matching dip','Read the same early epochs on the accuracy panel. The fraction of correct validation answers fell at epoch two, then generally rose.','early'],
+const plots=imageRegistry[2];
+const steps=[
+  ['loss','Read the scales','An epoch is one pass through the training set. Read epochs across the bottom. Read cross-entropy loss up the side. Lower loss means a smaller penalty.','axes'],
+  ['loss','Find the rise','Follow the solid blue line from epoch one to epoch two. The scratch CNN gave the validation photos a larger average penalty. Its loss then generally fell.','early'],
+  ['accuracy','Find the dip','Follow the same early epochs on the accuracy plot. The fraction of correct validation answers fell at epoch two, then generally rose.','early'],
   ['accuracy','Compare the runs',`Follow the ochre lines to their ends. ResNet18 ran for ${models[1].epochs} epochs. The blue scratch CNN lines continue to epoch ${models[0].epochs}. Higher accuracy means more correct answers.`,'short']
 ] as const;
 ---
-<Stage id="curves" plate="Plate 06 / Training record" title="Read the lines" goal="Follow four marks on the saved plot to read what happened during training." challenge="Find the rise in validation loss. Can you find the matching dip on the accuracy plot?">
-  <figure slot="visual">
-    <div class="lab-plot"><img data-plot src={plots.loss.src} width={plots.loss.width} height={plots.loss.height} loading="lazy" alt={steps[0][2]} /><span data-interactive class="lab-highlight" aria-hidden="true"></span></div>
-    <figcaption>Fig. 2. Blue is the scratch CNN. Ochre is ResNet18. Dashed lines show training. Solid lines show validation. Both panels show the selected subset.</figcaption>
-  </figure>
-  <div class="lab-guide">
-    {steps.map(([panel,title,copy,region],i) => <div class="lab-guide-step" data-region={region} data-src={plots[panel].src} data-w={plots[panel].width} data-h={plots[panel].height}>
-      <button data-interactive aria-pressed="false">0{i+1} · {title}</button><p>{copy}</p>
-    </div>)}
-    <button data-reset data-interactive>Reset</button>
+<Stage id="curves" plate="Plate 06 / Training record" title="Read the lines" goal="Follow four regions of the saved plot to see what changed during training." challenge="Find the rise in validation loss. Can you see the matching dip in accuracy?">
+  <div slot="visual">
+    <figure><div class="lab-plot"><img data-plot src={plots.loss.src} width={plots.loss.width} height={plots.loss.height} loading="lazy" alt={steps[0][2]} /><span data-interactive class="lab-highlight" aria-hidden="true"></span></div>
+      <figcaption>Blue · Scratch CNN. Ochre · ResNet18. Dashed · Training. Solid · Validation.</figcaption>
+    </figure>
+    <div data-interactive class="curve-stops">{steps.map(([panel,title,copy,region],i) => <div class="lab-guide-step" data-region={region} data-src={plots[panel].src} data-w={plots[panel].width} data-h={plots[panel].height}>
+      <button aria-pressed="false">0{i+1} · {title}</button><p>{copy}</p>
+    </div>)}</div>
   </div>
-  <p slot="note">The trainer saved weights when validation accuracy reached a new high. The repository contains the plot. It does not give the numeric history or the selected epoch.</p>
-  <p slot="credit"><a href={figureMeta[2].original}>Open the original two-panel figure</a>.</p>
+  <button data-reset data-interactive>Reset</button>
+  <div slot="note"><p>Both panels show the selected subset. The trainer saved weights when validation accuracy reached a new high. The repository contains the plot. It does not give the numeric history or the selected epoch.</p><ol data-static>{steps.map(s => <li>{s[2]}</li>)}</ol></div>
+  <p slot="credit">Fig. 2. <a href={figureMeta[2].original}>Open the original two-panel figure</a>.</p>
 </Stage>

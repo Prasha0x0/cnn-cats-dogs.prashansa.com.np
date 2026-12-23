@@ -77,4 +77,13 @@ darkScheme.addEventListener('change', showTheme);
 reduced.addEventListener('change', showMotion);
 showTheme();
 showMotion();
+
+if ('IntersectionObserver' in window) {
+  const observer = new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      entry.target.toggleAttribute('data-in-view', entry.isIntersecting);
+    }
+  });
+  document.querySelectorAll('.pixel-frieze').forEach(band => observer.observe(band));
+}
 export {};
