@@ -1,195 +1,200 @@
 ---
-import Base from '../layouts/Base.astro';
-import Figure from '../components/Figure.astro';
-import MatrixTable from '../components/MatrixTable.astro';
-import Equation from '../components/Equation.astro';
-import StageTable from '../components/StageTable.astro';
-import { links, models, run } from '../data/run';
-import '../styles/paper.css';
-import '../styles/paper-print.css';
+import Base from "../layouts/Base.astro";
+import Figure from "../components/Figure.astro";
+import MatrixTable from "../components/MatrixTable.astro";
+import Equation from "../components/Equation.astro";
+import StageTable from "../components/StageTable.astro";
+import { camCases, links, mistakeCases, models, run, stages } from "../data/run";
+import moduleURL from "../scripts/talk.ts?worker&url";
+import "../styles/paper.css";
+import "../styles/paper-print.css";
 
-const title = 'Cats vs dogs: a scratch CNN and ResNet18 transfer learning';
+const title = "Cats vs dogs: a scratch CNN and ResNet18 transfer learning";
 const sections = [
-  ['data', 'Task and data'], ['methods', 'Models and training'], ['results', 'Evaluation and results'],
-  ['paper-grad-cam', 'Read a Grad-CAM map'], ['limitations', 'Discussion and limitations'],
-  ['reproduce', 'Repeat the experiment'], ['references', 'References and citation'],
+  ["data", "Task and data"], ["methods", "Models and training"], ["results", "Evaluation and results"],
+  ["paper-grad-cam", "Read a Grad-CAM map"], ["limitations", "Discussion and limitations"],
+  ["reproduce", "Repeat the experiment"], ["references", "References and citation"],
 ];
-const formatCount = (n: number) => n.toLocaleString('en-US');
+const fmt = (n: number) => n.toLocaleString("en-GB");
+const [scratch, resnet] = models;
+const [first, second] = camCases;
+const head = stages.resnet.at(-1)!;
+const rev = run.revision.slice(0, 7);
+const scale = run.augmentation;
+const defaults = run.defaults;
 const roles = [
-  ['Train', run.split.train, 'Update model weights'],
-  ['Validation', run.split.val, 'Choose each model’s checkpoint'],
-  ['Test', run.split.test, 'Measure final accuracy (307 cats, 293 dogs)'],
+  ["Train", run.split.train, "Update the model weights"],
+  ["Validation", run.split.val, "Choose each model’s checkpoint"],
+  ["Test", run.split.test, `Measure final accuracy (${scratch.actual[0]} cats and ${scratch.actual[1]} dogs)`],
 ] as const;
 const training = [
-  ['Starting weights', 'All layers start fresh', 'ImageNet-1K V1 backbone, new head'],
-  ['Trained layers', 'All', 'Backbone and head'],
-  ['Loss', 'Cross-entropy on logits', 'Cross-entropy on logits'],
-  ['Optimizer', 'AdamW', 'AdamW'],
-  ['Initial learning rate', '0.002 for all layers', '0.0001 backbone, 0.001 head'],
-  ['Weight decay', '0.0001', '0.0001'],
-  ['Schedule', 'Cosine over 10 epochs', 'Cosine over 3 epochs'],
-  ['Batch size', '64', '64'],
-  ['Published epochs', '10', '3'],
+  ["Starting weights", "All layers start fresh", "ImageNet-1K V1 backbone, new head"],
+  ["Trained layers", "All", "Backbone and head"],
+  ["Loss", `${run.loss} on logits`, `${run.loss} on logits`],
+  ["Optimiser", run.optimizer, run.optimizer],
+  ["Initial learning rate", `${scratch.learningRates[0]} for all layers`, `${resnet.learningRates[0]} backbone, ${resnet.learningRates[1]} head`],
+  ["Weight decay", run.weightDecay, run.weightDecay],
+  ["Schedule", `Cosine over ${scratch.epochs} epochs`, `Cosine over ${resnet.epochs} epochs`],
+  ["Batch size", run.batchSize, run.batchSize], ["Published epochs", scratch.epochs, resnet.epochs],
 ];
 const limits = [
-  ['Related photos', 'Table 1 splits files without grouping, stratification or a duplicate check. Related photos could land in different sets. Audit exact and near duplicates, group related photos and save the split paths.'],
-  ['Gallery selection', 'Validation chose each checkpoint. The higher rounded test accuracy chose the model for Figs. 4 and 5. Set the gallery model and display rule on validation before opening the test set.'],
-  ['Training recipes', 'The models differ in architecture, size, starting weights, learning rates and epochs. ImageNet includes animal categories. To isolate the effect of the starting weights, train a randomly initialized ResNet18 under the same protocol.'],
-  ['One split, one seed', 'Fig. 3 gives aggregate counts. They cannot identify paired changes, measure variation across seeds or establish calibration. Save each label, prediction and probability. Repeat the comparison across seeds.'],
-  ['Run records', 'The archive version, checksums, environment, hardware, numeric histories and checkpoint epochs are missing. Fig. 2 preserves the curves as an image. Save the input hashes, dependency lock, settings, hardware, timings and histories.'],
-  ['Folder labels', 'In Fig. 1, top row, column 3 looks dog-like. The folder supplies the Cat label. The loader counts decode exceptions without recording their paths. Zero skipped applies to the selected 4,000 files. Inspect uncertain labels and log failures by path.'],
-  ['Image framing', 'The square resize can change body proportions. Fig. 4 shows full resized squares. The model saw centre crops, as in Fig. 5. Save the evaluated crop with each error.'],
-  ['Map and score', 'Fig. 5 enlarges a 3 × 3 map and scales it separately for each image. The colours show regions linked to a score. The printed softmax scores are rounded. Test targeted edits to the input and assess calibration with saved probabilities.'],
-  ['Full-data estimate', 'The README at revision 83d2ec4 estimated scratch CNN accuracy on the full dataset. The published run used 4,000 photos. Fig. 2 shows an early reversal on the validation set. Measure a full-data run separately.'],
-  ['Run inputs and outputs', 'Unknown flags can pass silently. Tiny splits or zero epochs can stop the run. Fewer than six test items can break Fig. 5. Validation accuracy must exceed zero to save a first checkpoint. Old weights or an old mistakes image can survive in a reused directory. Validate the flags, sizes and epochs. Use a fresh directory.'],
-  ['Resources and restart', 'Training holds the decoded images in RAM. The script has no device override, saved run log or training-resume state. The site has no weights or live inference. Runtime depends on the machine. Fewer epochs alone cannot establish lower cost. Record device, time and memory use, and save the state needed to resume.'],
-  ['Photo terms', 'The BSD Zero Clause licence covers the code. The photos in Figs. 1, 4 and 5 have separate dataset terms. Keep the source notice with each crop and check public exhibit rights against those terms before release.'],
+  ["Related photos", "Table 1 splits files without grouping, stratification or a duplicate check. Related photos could land in different sets. Audit exact and near duplicates, group related photos and save the split paths."],
+  ["Gallery selection", "Validation chose each checkpoint. The higher rounded test accuracy chose the model for Figs. 4 and 5. Set the gallery model and display rule on validation before opening the test set."],
+  ["Training recipes", "The models differ in architecture, size, starting weights, learning rates and epochs. ImageNet includes animal categories. To isolate the effect of the starting weights, train a randomly initialised ResNet18 under the same conditions."],
+  ["One split, one seed", "Fig. 3 gives aggregate counts. They cannot identify paired changes, measure variation across seeds or establish calibration. Save each label, prediction and probability. Repeat the comparison across seeds."],
+  ["Run records", "The archive version, checksums, environment, hardware, numeric histories and checkpoint epochs are missing. Fig. 2 preserves the curves as an image. Save the input hashes, dependency lock, settings, hardware, timings and histories."],
+  ["Folder labels", `In Fig. 1, top row, column 3 looks dog-like. The folder supplies the Cat label. The loader counts decode errors without recording their paths. Zero skipped applies to the selected ${fmt(run.imagesUsed)} files. Inspect uncertain labels and log failures by path.`],
+  ["Image framing", "The square resize can change body proportions. Fig. 4 shows full resized squares. The model saw centre crops, as in Fig. 5. Save the evaluated crop with each error."],
+  ["Map and score", `Fig. 5 enlarges a ${run.cam.side} × ${run.cam.side} map and scales it separately for each image. The colours show regions linked to a score. The printed softmax scores are rounded. Test controlled edits to the input and assess calibration with saved probabilities.`],
+  ["Full-data estimate", `The README at revision ${rev} estimated scratch CNN accuracy on the full dataset. The published run used ${fmt(run.imagesUsed)} photos. Fig. 2 shows an early reversal on the validation set. Measure a full-data run separately.`],
+  ["Run inputs and outputs", `Unknown flags can pass silently. Tiny splits or zero epochs can stop the run. Fewer than ${camCases.length} test items can break Fig. 5. Validation accuracy must exceed zero to save a first checkpoint. Old weights or an old mistakes image can survive in a reused directory. Validate the flags, sizes and epochs. Use a fresh directory.`],
+  ["Resources and restart", "Training holds decoded images in RAM. The script has no device override, saved run log or training-resume state. The site has no weights or live inference. Runtime depends on the machine. Fewer epochs alone cannot establish lower cost. Record device, time and memory use, and save the state needed to resume."],
+  ["Photo terms", "The BSD Zero Clause licence covers the code. The photos in Figs. 1, 4 and 5 have separate dataset terms. Keep the source notice with each crop and check public exhibit rights against those terms before release."],
 ];
-const available = ['Script revision', 'Published CLI settings', 'Seed 42', 'Metrics JSON', 'Five original figures'];
-const needed = ['Dataset version and file hashes', 'File-to-split manifest', 'Dependency lock', 'Execution environment and hardware', 'Saved epoch histories', 'Checkpoint epoch for each model', 'Per-image labels, predictions and probabilities'];
-const command = 'uv run --with-requirements requirements.txt python cnn_cats_dogs.py --data data/PetImages --max-per-class 2000 --img-size 96 --epochs-cnn 10 --epochs-resnet 3 --batch-size 64 --out runs/reproduction-01';
+const available = ["Script revision", "Published command-line settings", `Seed ${run.seed}`, "Metrics JSON", "Five original figures"];
+const needed = ["Dataset version and file hashes", "File-to-split manifest", "Dependency lock", "Execution environment and hardware", "Saved epoch histories", "Checkpoint epoch for each model", "Per-image labels, predictions and probabilities"];
+const command = `uv run --with-requirements requirements.txt python cnn_cats_dogs.py --data ${defaults.data} --max-per-class ${run.maxPerClass} --img-size ${run.imgSize} --epochs-cnn ${scratch.epochs} --epochs-resnet ${resnet.epochs} --batch-size ${run.batchSize} --out runs/reproduction-01`;
 const bib = `@misc{tuladhar2026catsdogs,
   author = {Tuladhar, Prashansa},
   title = {Cats vs dogs: a scratch CNN and {ResNet18} transfer learning},
   year = {2026},
-  url = {https://cnn-cats-dogs.prashansa.com.np/paper/},
-  note = {Project snapshot 83d2ec4}
+  url = {${links.site}/paper/},
+  note = {Project snapshot ${rev}}
 }`;
 ---
 <Base title={title} description="Methods, exact test counts, Grad-CAM equations and reproduction details for two PyTorch pet classifiers on one split." route="/paper/">
   <article class="paper-reader">
     <header class="paper-front">
-      <p class="paper-kicker">READER EDITION</p>
-      <h1>{title}</h1>
+      <p class="paper-kicker">Reader edition</p><h1>{title}</h1>
       <p class="paper-subtitle">Grad-CAM and image classification in PyTorch</p>
-      <p><a href="https://prashansa.com.np/">Prashansa Tuladhar</a><br />Project snapshot, 11 December 2026 · <code>83d2ec4</code></p>
-      <nav class="paper-nav" aria-label="Reader links">
-        <a href="#abstract">Read the abstract</a><a href={links.repo}>Code</a><a href="/talk/">View the talk</a><a href="#contents">Contents</a>
-      </nav>
+      <p class="paper-byline"><a href={links.author}>Prashansa Tuladhar</a> · <time datetime="2026-12-11">11 December 2026</time> · Snapshot <code>{rev}</code></p>
+      <nav class="paper-nav" aria-label="Reader links"><a href="/paper/cats-and-dogs-paper.pdf" download>Download paper PDF ↓</a><a href="/talk/">View the talk</a><a href={links.repo}>Project code</a><a href="#contents">Contents</a></nav>
     </header>
-
     <section id="abstract" class="paper-abstract">
       <h2>Abstract</h2>
-      <p>Can two models learn to tell cats from dogs on the same photos? We used 4,000 images and held out 600 for the final test. The scratch CNN got 451 right. ResNet18 started with ImageNet weights and got 566 right after fine-tuning. We inspect the class counts, the wrong answers and six saved Grad-CAM examples. The comparison covers one split and one seed. Several training settings changed together.</p>
+      <p>We compared two ways to learn the Cat and Dog folder labels. We used {fmt(run.imagesUsed)} photos and held out {run.split.test} for the final test. The scratch CNN got {scratch.correct} right. ResNet18 started with ImageNet weights and got {resnet.correct} right after fine-tuning. We examine class counts, wrong answers and {camCases.length} saved Grad-CAM examples. The comparison covers one split and one seed. Several training settings changed together.</p>
+      <dl class="paper-numbers">
+        {models.map(m => <div class={m.id}><dt>{m.name}</dt><dd>{m.percent.toFixed(1)}%</dd><small>{m.correct} of {m.total} correct</small></div>)}
+        <div><dt>Net difference</dt><dd>+{run.netGain}</dd><small>correct answers</small></div>
+      </dl>
     </section>
-    <nav id="contents" class="paper-contents" aria-label="Paper contents">
+    <nav id="contents" class="paper-contents" aria-label="Paper contents"><strong>Contents</strong>
       <ol>{sections.map(([id, label]) => <li><a href={`#${id}`}>{label}</a></li>)}</ol>
     </nav>
-
     <section id="data" class="paper-part">
       <h2>1. Task and data</h2>
       <p>The model receives a colour crop and predicts its folder label. The script sorts class folders by name. In <code>PetImages</code>, Cat is class 0 and Dog is class 1.</p>
-      <p>Seed 42 sets the Python, NumPy and PyTorch random generators. Within each class, the script sorts JPG, JPEG and PNG paths, shuffles them and takes 2,000 before decoding. Pillow converts each file to RGB, fits a thumbnail within 220 × 220 pixels and resizes it to a 110 × 110 square. The last step can change proportions. All 4,000 selected files decoded.</p>
+      <p>Seed {run.seed} sets the Python, NumPy and PyTorch random generators. Within each class, the script sorts JPG, JPEG and PNG paths, shuffles them and takes {fmt(run.maxPerClass)} before decoding. Pillow converts each file to RGB, fits a thumbnail within 220 × 220 pixels and resizes it to a {run.decodedSide} × {run.decodedSide} square. The last step can change proportions. All {fmt(run.imagesUsed)} selected files decoded.</p>
       <p>The script shuffles the pooled files with the same Python generator. It takes the first 70% for training, the next 15% for validation and the rest for testing. Both models use the same split. Related photos could cross sets because the script splits by file.</p>
       <div class="paper-scroll" tabindex="0" role="region" aria-labelledby="split-caption">
         <table><caption id="split-caption">Table 1. One job for each split</caption>
           <thead><tr><th scope="col">Split</th><th scope="col" class="num">Photos</th><th scope="col">Use</th></tr></thead>
-          <tbody>{roles.map(([label, value, use]) => <tr class:list={[{ selected: label === 'Test' }]}><th scope="row">{label}</th><td class="num">{formatCount(value)}</td><td>{use}</td></tr>)}</tbody>
+          <tbody>{roles.map(([label, value, use]) => <tr class:list={[{selected: label === "Test"}]}><th scope="row">{label}</th><td class="num">{fmt(value)}</td><td>{use}</td></tr>)}</tbody>
         </table>
       </div>
-      <p>For training, draw a crop with area fraction 0.7 to 1.0 and aspect ratio 3/4 to 4/3. Resize it to 96 × 96. Flip it horizontally with probability 0.5. Rotate by up to 10° in either direction. Vary brightness, contrast and saturation with jitter strength 0.2 for each.</p>
-      <div id="fig-1" class="paper-inset"><Figure id={1} eager caption="Top row, column 3 looks dog-like. Its folder label is Cat." /></div>
-      <p>Validation and test use a 96 × 96 centre crop. All three splits scale the RGB channels to float32 in [0, 1]. For each channel, the script subtracts the ImageNet mean from each pixel value. It then divides the result by that channel’s ImageNet standard deviation. In RGB order the means are <code>[0.485, 0.456, 0.406]</code> and the standard deviations are <code>[0.229, 0.224, 0.225]</code>.</p>
+      <div class="annotated"><p>For training, draw a crop with area fraction {scale.scale.join(" to ")} and aspect ratio 3/4 to 4/3. Resize it to {run.imgSize} × {run.imgSize}. Flip it horizontally with probability {scale.flip}. Rotate by up to {scale.rotation}° in either direction. Vary brightness, contrast and saturation with jitter strength {scale.jitter} for each.</p>
+        <aside class="margin-note"><strong>New to this?</strong> A flipped photo still has the same folder label. During training, the model can learn from both views.</aside>
+      </div>
+      <div id="fig-1" class="paper-inset"><Figure id={1} eager caption="Inspect the third tile in the top row. The animal looks dog-like, although its folder supplies the Cat label." /></div>
+      <p>Validation and test use a {run.imgSize} × {run.imgSize} centre crop. All three splits scale the RGB channels to float32 in [0, 1]. The script subtracts the ImageNet mean for each channel and divides by its ImageNet standard deviation. In RGB order the means are <code>[{run.normalization.mean.join(", ")}]</code> and the standard deviations are <code>[{run.normalization.std.join(", ")}]</code>.</p>
       <a class="paper-slide" href="/talk/#slide-4">Slide 4 · Give each split one job</a>
     </section>
-
     <section id="methods" class="paper-part">
       <h2>2. Models and training</h2>
-      <p>Read each shape as channels × height × width for one image. Both models start with 3 × 96 × 96. The tables count trainable weights and biases, including batch normalization scales and offsets. Running statistics are buffers.</p>
+      <p>Read each shape as channels × height × width for one image. Both models start with 3 × {run.imgSize} × {run.imgSize}. The tables count trainable weights and biases, including batch normalisation scales and offsets. Running statistics are buffers.</p>
       <h3>A convolutional network from scratch</h3>
-      <p><code>SimpleCNN</code>, the scratch CNN, has four blocks. Each block repeats a 3 × 3 convolution, batch normalization and ReLU twice. Each convolution uses a bias, stride 1 and padding 1. A 2 × 2 max pool with stride 2 halves the width and height. One convolution plus normalization has <code>9 × in × out + 3 × out</code> parameters.</p>
+      <p><code>SimpleCNN</code> has four blocks. Each block repeats a 3 × 3 convolution, batch normalisation and ReLU twice. Each convolution uses a bias, stride 1 and padding 1. A 2 × 2 max pool with stride 2 halves the width and height. One convolution plus normalisation has <code>9 × in × out + 3 × out</code> parameters.</p>
       <StageTable model="scratch" />
-      <p>Average pooling leaves one number per channel. The classifier flattens the result, applies dropout with probability 0.4 during training and maps 256 values to two logits. A logit is a class score before softmax.</p>
-
+      <p>Average pooling leaves one number per channel. The classifier flattens the result, applies dropout with probability 0.4 during training and maps 256 values to two logits. A <strong>logit</strong> is a class score before softmax.</p>
       <h3>ResNet18 with a new classifier</h3>
-      <p>The pretrained stem uses a 7 × 7 convolution with stride 2 and padding 3. Batch normalization and ReLU preserve its 64 × 48 × 48 shape. A 3 × 3 max pool with stride 2 and padding 1 produces 64 × 24 × 24.</p>
+      <p>The pretrained stem uses a 7 × 7 convolution with stride 2 and padding 3. Batch normalisation and ReLU preserve its 64 × 48 × 48 shape. A 3 × 3 max pool with stride 2 and padding 1 produces {stages.resnet[0].shape}.</p>
       <StageTable model="resnet" />
-      <p>Each BasicBlock applies a bias-free 3 × 3 convolution, normalization and ReLU, then another bias-free 3 × 3 convolution and normalization. Both convolutions use padding 1. The block adds its shortcut and applies ReLU. At the start of layers 2, 3 and 4, the first convolution uses stride 2. A stride-2, 1 × 1 projection and normalization on the shortcut match the new shape. Other shortcuts pass the input straight through.</p>
-      <p>The backbone starts with 11,176,512 ImageNet parameters. Global average pooling leaves 512 features. The new two-class head adds 1,026 parameters. Training updates both parts.</p>
+      <p>Each BasicBlock applies a bias-free 3 × 3 convolution, normalisation and ReLU, then another bias-free 3 × 3 convolution and normalisation. Both convolutions use padding 1. The block adds its shortcut and applies ReLU. At the start of layers 2, 3 and 4, the first convolution uses stride 2. A stride-2, 1 × 1 projection and normalisation on the shortcut match the new shape. Other shortcuts pass the input straight through.</p>
+      <p>The backbone starts with {fmt(run.backboneParameters)} ImageNet parameters. Global average pooling leaves 512 features. The new two-class head adds {fmt(head.parameters)} parameters. Training updates both parts.</p>
       <div class="paper-scroll" tabindex="0" role="region" aria-labelledby="train-caption">
         <table><caption id="train-caption">Table 4. Training settings for the published run</caption>
           <thead><tr><th scope="col">Setting</th><th scope="col">Scratch CNN</th><th scope="col">ResNet18</th></tr></thead>
-          <tbody>{training.map(([setting, scratch, resnet]) => <tr class:list={[{ selected: setting === 'Initial learning rate' }]}><th scope="row">{setting}</th><td>{scratch}</td><td>{resnet}</td></tr>)}</tbody>
+          <tbody>{training.map(([setting, a, b]) => <tr class:list={[{selected: setting === "Initial learning rate"}]}><th scope="row">{setting}</th><td>{a}</td><td>{b}</td></tr>)}</tbody>
         </table>
       </div>
       <p>Only the training loader shuffles. Each epoch ends with validation, then one cosine schedule step. Strictly higher validation accuracy saves a checkpoint. A tie keeps the earlier one. Before testing, each model reloads its best weights. In evaluation mode the script computes softmax with gradients off and picks the class with the largest value (argmax).</p>
-      <div id="fig-2" class="paper-inset"><Figure id={2} caption="Loss is on the left. Accuracy is on the right." /></div>
+      <div id="fig-2" class="paper-inset"><Figure id={2} caption="Look at epoch two. Scratch validation loss rises in the left plot while validation accuracy falls in the right plot. The archive does not identify the selected checkpoint epoch." /></div>
       <a class="paper-slide" href="/talk/#slide-8">Slide 8 · Inspect the early validation dip</a>
     </section>
-
     <section id="results" class="paper-part">
       <h2>3. Evaluation and results</h2>
-      <p>In the count matrix <var>M</var>, each row gives the actual class and each column gives the predicted class. A diagonal cell counts correct answers. Let <var>N</var> be the total number of test photos and <var>c</var> the class of interest.</p>
-      <Equation tex={String.raw`\mathrm{accuracy}=\frac{\sum_c M_{cc}}{N}`} meaning="Accuracy counts all correct answers and divides by all test photos." />
-      <Equation tex={String.raw`\mathrm{precision}_c=\frac{M_{cc}}{\sum_i M_{ic}}`} meaning="Precision divides the correct answers for one class by all predictions of that class. Read its column." />
-      <Equation tex={String.raw`\mathrm{recall}_c=\frac{M_{cc}}{\sum_j M_{cj}}`} meaning="Recall divides the correct answers for one class by all actual photos of that class. Read its row." />
+      <p>In the count matrix <var>M</var>, each row gives the actual class and each column gives the predicted class. A diagonal cell counts correct answers. Let <var>N</var> be the number of test photos and <var>c</var> the class of interest.</p>
+      <Equation tex={String.raw`\mathrm{accuracy}=\frac{\sum_c M_{cc}}{N}`} meaning="Add the diagonal counts. Divide by the number of test photos to get accuracy." />
+      <Equation tex={String.raw`\mathrm{precision}_c=\frac{M_{cc}}{\sum_i M_{ic}}`} meaning="Read down a prediction column. Precision gives the share of those predictions that were correct." />
+      <Equation tex={String.raw`\mathrm{recall}_c=\frac{M_{cc}}{\sum_j M_{cj}}`} meaning="Read across an actual-class row. Recall gives the share of those photos the model recognised." />
       <div class="paper-scroll" tabindex="0" role="region" aria-labelledby="results-caption">
         <table><caption id="results-caption">Table 5. Best-validation checkpoints on the same test set</caption>
-          <thead><tr><th scope="col">Model</th><th scope="col" class="num">Right</th><th scope="col" class="num">Wrong</th><th scope="col" class="num">Total</th><th scope="col" class="num">Accuracy</th><th scope="col" class="num">JSON accuracy</th></tr></thead>
-          <tbody>{models.map((r) => <tr><th scope="row">{r.name}</th><td class="num">{r.correct}</td><td class="num">{r.errors}</td><td class="num">{r.total}</td><td class="num">{r.percent.toFixed(1)}%</td><td class="num">{r.publishedAccuracy.toFixed(4)}</td></tr>)}</tbody>
+          <thead><tr><th scope="col">Model</th>{["Right","Wrong","Total","Accuracy","JSON accuracy"].map(s => <th scope="col" class="num">{s}</th>)}</tr></thead>
+          <tbody>{models.map(m => <tr class:list={[{selected: m.id === "resnet"}]}><th scope="row">{m.name}</th>{[m.correct,m.errors,m.total,`${m.percent.toFixed(1)}%`,m.publishedAccuracy.toFixed(4)].map(v => <td class="num">{v}</td>)}</tr>)}</tbody>
         </table>
       </div>
-      <p>Percentages round to one decimal place. The JSON records accuracy to four decimal places. From the counts, (566 − 451) / 600 × 100 = <strong>19⅙ percentage points</strong>. The 115 extra correct answers give the net difference for one split, one seed. The matrices cannot identify which photos changed.</p>
-      <div id="fig-3" class="paper-inset"><Figure id={3} caption="Compare the counts in the same cell of each table." /></div>
+      <p>Percentages round to one decimal place. The JSON records accuracy to four decimal places. The exact gap is ({resnet.correct} − {scratch.correct}) / {run.split.test} × 100 = <strong>{Math.floor(run.gapPoints)}⅙ percentage points</strong>. The {run.netGain} extra correct answers give the net difference for one split, one seed. The matrices cannot identify which photos changed.</p>
+      <div id="fig-3" class="paper-inset"><Figure id={3} caption="Compare the actual Dog row across panels. Use the printed counts because each panel has a separate colour scale." /></div>
       <div class="paper-matrices"><MatrixTable model="scratch" /><MatrixTable model="resnet" /></div>
-      <dl class="paper-ratios">{models.map((r) => <div><dt>{r.name}</dt><dd>{r.perClass.map((m) => <span>{m.label} precision {m.hits}/{m.predicted}, recall {m.hits}/{m.actual}.</span>)}</dd></div>)}</dl>
-      <p>Of 293 dogs, the scratch CNN called 90 cats. ResNet18 called 14 cats. The next figure asks a different question. How large was the winning score when ResNet18 picked the wrong class?</p>
-      <div id="fig-4" class="paper-inset"><Figure id={4} caption="The first two cats both received a Dog score that rounds to 100%." /></div>
-      <p>In strip order, the Cat → Dog errors have rounded scores of 100%, 100% and 97% in positions 1 to 3. The next three are Dog → Cat at 97%, 96% and 94%. The last two are Cat → Dog at 91% and 89%.</p>
+      <dl class="paper-ratios">{models.map(m => <div><dt>{m.name}</dt><dd>{m.perClass.map(c => <p>{c.label} precision {c.hits}/{c.predicted}, recall {c.hits}/{c.actual}.</p>)}</dd></div>)}</dl>
+      <p>Of {scratch.actual[1]} dogs, the scratch CNN called {scratch.matrix[1][0]} cats. ResNet18 called {resnet.matrix[1][0]} cats. Fig. 4 shows how large the winning score could be when ResNet18 picked the wrong class.</p>
+      <div id="fig-4" class="paper-inset"><Figure id={4} caption="The first two cats both received a Dog score that rounds to 100%. A detail at the edge of a square may lie outside the evaluated crop." /></div>
+      <p>In strip order, the first three are Cat → Dog at {mistakeCases.slice(0,3).map(c => `${c.score}%`).join(", ")}. The next three are Dog → Cat at {mistakeCases.slice(3,6).map(c => `${c.score}%`).join(", ")}. The last two are Cat → Dog at {mistakeCases.slice(6).map(c => `${c.score}%`).join(" and ")}. All scores are rounded.</p>
       <a class="paper-slide" href="/talk/#slide-10">Slide 10 · Read one row of the matrix</a>
     </section>
-
     <section id="paper-grad-cam" class="paper-part">
       <h2>4. Read a Grad-CAM map</h2>
-      <p>Grad-CAM connects a class score to locations in a feature map. Here <var>c</var> is the predicted class. Its logit is <var>y</var><sup>c</sup>. Each activation map <var>A</var><sup>k</sup> holds the output for one channel of <code>resnet.layer4</code>. Its height <var>H</var> and width <var>W</var> are both 3.</p>
+      <p>Grad-CAM connects a class score to locations in a feature map. Here <var>c</var> is the predicted class. Its logit is <var>y</var><sup>c</sup>. Each activation map <var>A</var><sup>k</sup> holds the output for one channel of <code>resnet.{run.cam.layer}</code>. Its height <var>H</var> and width <var>W</var> are both {run.cam.side}.</p>
       <div class="paper-cam">
-        <Figure id={5} variant="input-1" />
+        <Figure id={5} variant="input-1" compact caption="Fig. 5 detail. First evaluated dog crop. Photos from Microsoft Cats and Dogs, via Kaggle." />
         <div><h3>Start with the predicted score</h3><p>Run the crop through ResNet18 in evaluation mode. Record the layer output. Backpropagate the predicted class logit to that layer. Average the gradient over the spatial positions in each channel.</p></div>
       </div>
       <Equation tex={String.raw`\alpha_k^c=\frac{1}{HW}\sum_{i,j}\frac{\partial y^c}{\partial A_{ij}^k}`} meaning="For each channel, the mean gradient gives its weight for the predicted class." />
       <Equation tex={String.raw`L^c=\operatorname{ReLU}\!\left(\sum_k\alpha_k^c A^k\right)`} meaning="Multiply each activation map by its weight. Add the maps and keep the positive part." />
-      <p>Use bilinear interpolation with <code>align_corners=False</code> to resize the map to the crop. Divide by that map’s maximum plus <code>1e-8</code>. Overlay <code>jet</code> colours at alpha 0.45 on the crop after reversing channel normalization.</p>
-      <div id="fig-5" class="paper-inset"><Figure id={5} caption="The top row shows the test crops. The bottom row shows the maps for the predicted classes." /></div>
-      <p>From left to right the folder labels are Dog, Cat, Cat, Cat, Cat and Dog. The predictions are Cat, Cat, Cat, Cat, Cat and Dog. Their displayed scores, all rounded, are 56%, 100%, 100%, 100%, 67% and 100%.</p>
-      <p>In column 1 the warmest patch lies to the right of the dog. It marks a region linked to the Cat score. Column 2 also has a map for Cat, this time on an actual cat. Separate colour scales prevent an absolute comparison of intensity. <a href="/lab/#grad-cam">Reveal each overlay on its own crop.</a></p>
+      <div class="annotated"><p>Use bilinear interpolation with <code>align_corners=False</code> to resize the map to the crop. Divide by that map’s maximum plus <code>{run.cam.epsilon}</code>. Overlay <code>jet</code> colours at alpha {run.cam.alpha} on the crop after reversing channel normalisation.</p>
+        <aside class="margin-note"><strong>For ML students</strong> Each map starts with {run.cam.side ** 2} spatial values. Interpolation smooths the display. Normalisation gives each crop its own colour scale.</aside>
+      </div>
+      <div id="fig-5" class="paper-inset"><Figure id={5} caption="Read each column from the evaluated crop down to its predicted-class overlay. In column 1 the map traces Cat even though the folder label is Dog." /></div>
+      <p>From left to right the folder labels are {camCases.map(c => c.actual).join(", ")}. The predictions are {camCases.map(c => c.predicted).join(", ")}. Their rounded scores are {camCases.map(c => `${c.score}%`).join(", ")}.</p>
+      <p>{first.observation} It marks a region linked to the {first.predicted} score. Column {second.column} also has a map for Cat, this time on an actual cat. Separate colour scales prevent an absolute comparison of intensity. <a href="/lab/#grad-cam">Reveal each overlay on its own crop.</a></p>
       <a class="paper-slide" href="/talk/#slide-13">Slide 13 · Inspect the first dog</a>
     </section>
-
     <section id="limitations" class="paper-part">
       <h2>5. Discussion and limitations</h2>
-      <p class="paper-scope">ResNet18 got 115 more answers right in total. We cannot tell which individual answers changed from the totals. The models also differed in size and training. A new split could give a different result.</p>
+      <p class="paper-scope">ResNet18 got {run.netGain} more answers right in total. The totals leave open which individual answers changed. The models also differed in size and training. A new split could give a different result.</p>
       {limits.map(([heading, body]) => <div class="paper-limit"><h3>{heading}</h3><p>{body}</p></div>)}
-      <a class="paper-slide" href="/talk/#slide-15">Slide 15 · What can this run tell us?</a>
+      <a class="paper-slide" href="/talk/#slide-15">Slide 15 · What this run measures</a>
     </section>
-
     <section id="reproduce" class="paper-part">
       <h2>6. Repeat the experiment</h2>
-      <p>Use the <a href={links.script}>pinned training script</a> and its <a href={links.requirements}>requirements file</a>. Extract Microsoft Cats and Dogs so <code>data/PetImages</code> contains the Cat and Dog folders. The first ResNet18 run needs access to the pretrained weights or a local cached copy.</p>
+      <p>Use the <a href={links.script}>pinned training script</a> and its <a href={links.requirements}>requirements file</a>. Extract Microsoft Cats and Dogs so <code>{defaults.data}</code> contains the Cat and Dog folders. The first ResNet18 run needs access to the pretrained weights or a local cached copy.</p>
       <p>From the repository root, run the published settings with a fresh output directory. Choose an unused directory name for each repeat.</p>
       <pre aria-label="Reproduction command"><code>{command}</code></pre>
-      <p>Expect 4,000 images, zero skipped and split sizes of 2,800, 600 and 600 with the published inputs. The script saves the metrics, figures and best weights. Compare your results with the <a href={links.outputs}>archived outputs</a>. The defaults instead use all eligible files, a 128-pixel input, 15 scratch epochs, 4 ResNet18 epochs, batch size 64 and the <code>outputs</code> directory.</p>
-      <p>The script chooses CUDA when available and CPU otherwise. It previews a shuffled training batch before model initialization. Training the CNN first also advances the random state before ResNet18 training. The script does not enforce deterministic algorithms. Library versions and CUDA kernels can change the result.</p>
+      <p>Expect {fmt(run.imagesUsed)} images, {run.brokenFilesSkipped} skipped and split sizes of {fmt(run.split.train)}, {run.split.val} and {run.split.test} with the published inputs. The script saves the metrics, figures and best weights. Compare your results with the <a href={links.outputs}>archived outputs</a>. The defaults use all eligible files, a {defaults.imgSize}-pixel input, {defaults.epochsCnn} scratch epochs, {defaults.epochsResnet} ResNet18 epochs, batch size {defaults.batchSize} and the <code>{defaults.out}</code> directory.</p>
+      <p>The script chooses CUDA when available and CPU otherwise. It previews a shuffled training batch before model initialisation. Training the CNN first also advances the random state before ResNet18 training. The script does not enforce deterministic algorithms. Library versions and CUDA kernels can change the result.</p>
       <h3>Reproducibility checklist</h3>
       <dl class="paper-records">
-        <div><dt>Available</dt><dd><ul>{available.map((item) => <li>{item}</li>)}</ul></dd></div>
-        <div><dt>Missing records that would help us repeat and check the run</dt><dd><ul>{needed.map((item) => <li>{item}</li>)}</ul></dd></div>
+        <div><dt>Available</dt><dd><ul>{available.map(s => <li>{s}</li>)}</ul></dd></div>
+        <div><dt>Records needed to check a repeat</dt><dd><ul>{needed.map(s => <li>{s}</li>)}</ul></dd></div>
       </dl>
       <p>Git contains neither the trained weights nor the state needed to resume training. Check flag names carefully. The script ignores unknown flags. Tiny splits, zero epochs or no improvement over zero validation accuracy can leave a checkpoint missing. A reused output folder can supply old weights or an old error strip.</p>
       <p><a href={links.colab}>Open the notebook in Colab</a> · <a href={links.repo}>Open the project repository</a></p>
       <a class="paper-slide" href="/talk/#slide-16">Slide 16 · Audit the photos, match the training and save the evidence</a>
     </section>
-
     <section id="references" class="paper-part">
       <h2>7. References and citation</h2>
       <ol class="paper-refs">
         <li>Microsoft Cats and Dogs. Folder labels and photographic source. <a href={links.dataset}>Dataset via Kaggle</a>.</li>
-        <li>He et al. <a href="https://arxiv.org/abs/1512.03385"><cite>Deep Residual Learning for Image Recognition</cite></a>.</li>
-        <li>Selvaraju et al. <a href="https://arxiv.org/abs/1610.02391"><cite>Grad-CAM: Visual Explanations from Deep Networks via Gradient-based Localization</cite></a>.</li>
+        <li>He et al. <cite>Deep Residual Learning for Image Recognition</cite>. <a href="https://arxiv.org/abs/1512.03385">Research paper</a>.</li>
+        <li>Selvaraju et al. <cite>Grad-CAM: Visual Explanations from Deep Networks via Gradient-based Localization</cite>. <a href="https://arxiv.org/abs/1610.02391">Research paper</a>.</li>
         <li>Torchvision. <a href="https://docs.pytorch.org/vision/stable/models/generated/torchvision.models.resnet18.html">ResNet18 model and weights</a>.</li>
-        <li>Prashansa Tuladhar. Project snapshot <code>83d2ec4</code>. <a href={links.script}>Training and figure script</a>, <a href={links.metrics}>metrics JSON</a> and <a href={links.outputs}>original figures</a>.</li>
+        <li>Prashansa Tuladhar. Project snapshot <code>{rev}</code>. <a href={links.script}>Training and figure script</a>, <a href={links.metrics}>metrics JSON</a> and <a href={links.outputs}>original figures</a>.</li>
       </ol>
       <h3>Cite this project</h3>
-      <pre aria-label="BibTeX citation"><code>{bib}</code></pre>
+      <pre aria-label="BibTeX citation"><code id="citation-text">{bib}</code></pre>
+      <div class="citation-tools"><button type="button" data-copy hidden>Copy BibTeX</button><span data-copy-status role="status"></span></div>
+      <a class="paper-slide" href="/paper/cats-and-dogs-paper.pdf" download>Download the reader edition (PDF)</a>
     </section>
   </article>
+  <script is:inline type="module" src={moduleURL}></script>
 </Base>

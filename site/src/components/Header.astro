@@ -1,16 +1,40 @@
 ---
 import { links } from '../data/run';
+import chromeUrl from '../scripts/chrome.ts?worker&url';
 interface Props { route: string }
 const { route } = Astro.props;
-const pages = [['Story','/'],['Talk','/talk/'],['Paper','/paper/'],['Lab','/lab/'],['About','/about/']];
+const pages = [
+  ['Story','/'], ['Talk','/talk/'], ['Paper','/paper/'], ['Lab','/lab/'],
+  ['About','/about/'], ['GitHub',links.repo], ['Colab',links.colab]
+] as const;
 ---
 <header class="site-header">
   <div class="masthead">
-    <a class="brand" href="/"><img src="/favicon.svg" width="40" height="40" alt=""/>Cats and dogs</a>
-    <nav aria-label="Primary">{pages.map(([name,url]) =>
-      <a href={url} aria-current={route === url ? 'page' : undefined}>{name}</a>)}</nav>
-    <div class="utilities"><a href={links.repo}>GitHub</a><a href={links.colab}>Colab</a>
-      <label class="theme-control" hidden>Theme <select id="theme-select"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+    <a class="brand" href="/"><img src="/favicon.svg" width="30" height="30" alt=""/>Cats and dogs</a>
+    <nav class="head-links" aria-label="Primary">
+      {pages.map(([label,href]) => <a href={href} class={href.startsWith('https:') ? 'offsite' : undefined} aria-current={route === href ? 'page' : undefined}>{label}</a>)}
+    </nav>
+    <div class="head-tools">
+      <button hidden id="still-toggle" type="button" aria-label="Pause motion" aria-pressed="false" title="Pause motion">
+        <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor">
+          <path class="motion-pause" d="M5 4h3v12H5zM12 4h3v12h-3z"/>
+          <path class="motion-play" d="m6 3 10 7-10 7z"/>
+        </svg>
+      </button>
+      <button hidden id="theme-toggle" type="button" aria-label="Theme settings" title="Theme settings">
+        <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5">
+          <circle cx="10" cy="10" r="7"/><path fill="currentColor" d="M10 3a7 7 0 0 1 0 14z"/>
+        </svg>
+      </button>
+      <details class="mobile-menu">
+        <summary class="menu-button" aria-label="Site menu">
+          <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 5h16M2 10h16M2 15h16"/></svg>
+        </summary>
+        <nav class="menu-drawer" aria-label="Primary">
+          {pages.map(([label,href]) => <a href={href} aria-current={route === href ? 'page' : undefined}>{label}</a>)}
+        </nav>
+      </details>
     </div>
   </div>
 </header>
+<script is:inline src={chromeUrl} type="module"></script>

@@ -6,31 +6,34 @@ import Augmentation from '../components/lab/Augmentation.astro';
 import MatrixExplorer from '../components/lab/MatrixExplorer.astro';
 import CamReveal from '../components/lab/CamReveal.astro';
 import CurveViewer from '../components/lab/CurveViewer.astro';
+import entry from '../scripts/lab/index.ts?worker&url';
 import '../styles/lab.css';
 
 const activities = [
-  ['convolution', 'Apply a filter'],
-  ['shape-walk', 'Follow the tensor'],
-  ['augmentation', 'Change the training view'],
-  ['matrix', 'Read the counts'],
-  ['grad-cam', 'Reveal a saved map'],
-  ['curves', 'Inspect the learning curves'],
+  ['convolution', 'Convolution'], ['shape-walk', 'Shape walk'],
+  ['augmentation', 'Augmentation'], ['matrix', 'Test counts'],
+  ['grad-cam', 'Grad-CAM'], ['curves', 'Learning curves']
 ];
 ---
-<Base title="Explore the experiment" route="/lab/" description="Try a filter on a photo. Follow both networks, read the test counts and inspect the saved ResNet18 maps.">
+<Base title="The photo lab" route="/lab/" description="Follow a pixel, change a training view and inspect the evidence from two cat and dog classifiers.">
   <div class="lab">
     <header class="lab-intro">
-      <h1>Explore the experiment</h1>
-      <p>Try an example filter on a photo in your browser. Your photo stays on your device. The counts, curves and ResNet18 heatmaps come from the saved experiment. The lab does not predict a label for your photo.</p>
-      <nav aria-label="Choose an activity">
-        <ol>{activities.map(([id, label]) => <li><a href={`#${id}`}>{label}</a></li>)}</ol>
-      </nav>
+      <h1>The photo lab</h1>
+      <p>What changes when you move a filter by one pixel? Start with a photo, then follow the shapes, answers and mistakes of two models.</p>
     </header>
-    <Convolution />
-    <ShapeWalk />
-    <Augmentation />
-    <MatrixExplorer />
-    <CamReveal />
-    <CurveViewer />
+    <div class="lab-layout">
+      <nav class="lab-index" aria-label="Activity index">
+        {activities.map(([id, name], i) => <a href={`#${id}`}><small>0{i + 1}</small>{name}</a>)}
+      </nav>
+      <div class="lab-stages">
+        <Convolution />
+        <ShapeWalk />
+        <Augmentation />
+        <MatrixExplorer />
+        <CamReveal />
+        <CurveViewer />
+      </div>
+    </div>
   </div>
+  <script is:inline type="module" src={entry}></script>
 </Base>

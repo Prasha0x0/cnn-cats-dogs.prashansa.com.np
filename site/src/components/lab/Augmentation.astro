@@ -1,42 +1,33 @@
 ---
+import Stage from './Stage.astro';
+import PhotoCredit from './PhotoCredit.astro';
 import { imageRegistry } from '../../assets/generated/registry';
+import { run } from '../../data/run';
+const { scale, ratio, rotation, jitter, flip } = run.augmentation;
 const controls = [
-  ['area', 'Crop area', 0.7, 1, 0.001, 1],
-  ['angle', 'Rotation in degrees', -10, 10, 0.1, 0],
-  ['brightness', 'Brightness factor', 0.8, 1.2, 0.001, 1],
-  ['contrast', 'Contrast factor', 0.8, 1.2, 0.001, 1],
-  ['saturation', 'Saturation factor', 0.8, 1.2, 0.001, 1],
+  ['area','Crop area',...scale,1], ['ratio','Width to height',...ratio,1],
+  ['left','Horizontal position',0,1,0.5], ['top','Vertical position',0,1,0.5],
+  ['angle','Rotation in degrees',-rotation,rotation,0],
+  ...['Brightness','Contrast','Saturation'].map(n => [n.toLowerCase(),n,1-jitter,1+jitter,1])
 ] as const;
+const dog = imageRegistry[5]['input-1'];
 ---
-<section class="lab-card" id="augmentation" aria-labelledby="aug-title">
-  <h2 id="aug-title">Change the training view</h2>
-  <p class="lab-lead">Turn the photo or keep a smaller part of it. The animal keeps its folder label as the view changes.</p>
-  <p>This toy starts with a saved test crop. The trainer sampled a new view from its decoded square during training.</p>
-  <figure data-static>
-    <img class="lab-sample" src={imageRegistry[5]['input-1'].src} width={imageRegistry[5]['input-1'].width} height={imageRegistry[5]['input-1'].height} loading="lazy" alt="A pale dog in the first saved test crop." />
-    <figcaption>At the starting settings, the new view shows the whole crop with its original colours.</figcaption>
+<Stage id="augmentation" plate="Plate 03 / Training views" title="Roll a new view" goal="Change the view of one animal while its folder label stays the same." challenge="Roll until a black corner appears. Open the settings and turn the rotation back to zero.">
+  <figure slot="visual">
+    <img data-static class="lab-square" src={dog.src} width={dog.width} height={dog.height} alt="Original square crop of the dog." loading="lazy" />
+    <canvas data-interactive data-result width={run.imgSize} height={run.imgSize} aria-label="Transformed training example"></canvas>
+    <figcaption>Example view from a saved test crop. The trainer started with a decoded square. The starting settings keep the whole crop and its original colours.</figcaption>
   </figure>
-  <div data-work hidden>
-    <div class="lab-controls">
-      <label>Saved crop <select><option value={imageRegistry[5]['input-1'].src}>Dog, column 1</option><option value={imageRegistry[5]['input-2'].src}>Cat, column 2</option></select></label>
-      <button type="button" data-random>Sample a view</button>
-      <button type="button" data-reset>Reset view</button>
-    </div>
-    <div class="lab-pixels lab-pair">
-      <figure><canvas width="192" height="192" role="img" aria-label="Original photo with crop rectangle"></canvas><figcaption>Original and crop boundary</figcaption></figure>
-      <figure><canvas width="96" height="96" role="img" aria-label="Transformed view"></canvas><figcaption>Example view made from the saved test crop</figcaption></figure>
-    </div>
-    <fieldset class="lab-sliders"><legend>Adjust the view</legend>
-      {controls.map(([key, label, min, max, step, value]) => <label for={`aug-${key}`}>
-        <span>{label} <span data-value={key}>{value}</span></span>
-        <input id={`aug-${key}`} data-key={key} type="range" {min} {max} {step} {value} />
-      </label>)}
-      <label class="lab-check"><input type="checkbox" /> Flip horizontally</label>
-    </fieldset>
-    <p class="lab-inspect" data-summary></p>
+  <div data-interactive data-flip-chance={flip}>
+    <label>Saved crop<select><option value={dog.src}>Dog, column 1</option><option value={imageRegistry[5]['input-2'].src}>Cat, column 2</option></select></label>
+    <div class="lab-buttons"><button data-roll>Roll the dice</button><button data-reset>Reset</button></div>
+    <details><summary>Crop and colour settings</summary>
+      <figure><canvas class="lab-crop-preview" data-boundary width="160" height="160" aria-label="Source photo with crop outline"></canvas><figcaption>Source and crop boundary</figcaption></figure>
+      {controls.map(([key,name,min,max,value]) => <label>{name} <span data-value={key}></span><input data-key={key} type="range" {min} {max} step="any" {value} /></label>)}
+      <label class="lab-check"><input type="checkbox" /> Flip horizontally</label><p data-order></p>
+    </details>
   </div>
-  <p class="lab-credit">Bundled samples, Fig. 5. <a href="https://www.kaggle.com/datasets/shaunthesheep/microsoft-catsvsdogs-dataset">Photos from Microsoft Cats and Dogs, via Kaggle</a>. <a href="/originals/grad_cam.png">Open original figure</a>.</p>
-  <p class="lab-note"><strong>For ML students.</strong> The trainer crops, resizes, flips, rotates and changes colour. Browser resampling can give different pixels. The trainer then scales RGB values to [0, 1] and normalizes each channel. Its means are [0.485, 0.456, 0.406] and its standard deviations are [0.229, 0.224, 0.225].</p>
-  <p role="status" class="lab-status"></p>
-</section>
-<script src="../../scripts/lab/augmentation.ts"></script>
+  <div slot="strip" data-interactive><h3>Recent views</h3><div class="lab-film" data-history></div></div>
+  <p slot="note">The trainer cropped, resized, flipped, rotated and changed colour. Browser resampling can give different pixels. The trainer scaled RGB to [0, 1], then normalised each channel. The means were [{run.normalization.mean.join(', ')}]. The standard deviations were [{run.normalization.std.join(', ')}].</p>
+  <PhotoCredit slot="credit" />
+</Stage>

@@ -2,86 +2,55 @@
   @page {
     size: A4 portrait;
     margin: 17mm 16mm 18mm;
-    @bottom-left {
-      content: "Cats and dogs · reader edition";
-      font: 9pt Arial, sans-serif;
-      color: #303a40;
-    }
-    @bottom-right {
-      content: counter(page) " / " counter(pages);
-      font: 9pt Arial, sans-serif;
-      color: #303a40;
-    }
+    @bottom-left { content: "Cats and dogs · reader edition"; font: 9pt Arial, sans-serif; color: #455462; }
+    @bottom-right { content: counter(page) " / " counter(pages); font: 9pt Arial, sans-serif; color: #455462; }
   }
   html:root, html:root body {
     color-scheme: light;
     --paper: white;
     --card: white;
     --ink: #1f2a33;
-    --body: #303a40;
-    --muted: #475765;
-    --border: #bbc5cd;
-    --panel: #eef2f5;
-    --cream: #fbebd3;
-    --link: #1d6169;
-    --cover: #1f2a33;
-    --on-cover: white;
+    --body: #333f47;
+    --link: #805006;
+    --muted: #515e67;
+    --panel: #eef1f2;
+    --cream: #fbebd0;
+    --border: #c7c0af;
+    --rule: #a49b88;
     --scratch-text: #455462;
     --resnet-text: #805006;
     background: white;
-    color: var(--ink);
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }
-  body :where(header, footer, nav, aside, button, select, .skip-link):not(.paper-front),
-  body a[href="#main"], .paper-slide, .stage-hint {
-    display: none !important;
-  }
-  main, .paper-reader {
-    display: block;
-    margin: 0;
-    padding: 0;
-    max-width: none;
-    width: auto;
-    border: 0;
-    border-radius: 0;
-    box-shadow: none;
-    overflow: visible;
-  }
-  .paper-reader { font-size: 10.5pt; line-height: 1.42; }
-  .paper-reader h1 { font-size: 25pt; }
-  .paper-reader h2 { font-size: 16pt; }
+  body :is(.site-header,.site-footer,.skip,.skip-link,.paper-nav,.paper-slide,.citation-tools,.paper-contents) { display: none !important; }
+  body, main, body .paper-reader { display: block; position: static; width: auto; height: auto; min-height: 0; max-width: none; margin: 0; padding: 0; overflow: visible; }
+  .paper-reader { font-size: 10.5pt; line-height: 1.43; }
+  .paper-reader p, .paper-limit, .paper-reader .annotated, .paper-reader .paper-refs { max-width: none; }
+  .paper-reader h1 { font-size: 26pt; }
+  .paper-reader h2 { font-size: 17pt; }
   .paper-reader h3 { font-size: 12pt; }
-  .paper-reader :where(h1, h2, h3, caption, thead) { break-after: avoid; }
+  .paper-reader :is(h1,h2,h3,caption,thead) { break-after: avoid; }
   .paper-reader p { orphans: 3; widows: 3; }
-  .paper-front { padding-block-end: 4mm; }
-  .paper-abstract, .paper-part, .paper-part + .paper-part {
-    margin-block: 0;
-    padding-block: 5mm 0;
-    border: 0;
-  }
-  .paper-part > * + *, .paper-part > h3 { margin-block-start: 3mm; }
-  .paper-part > h2 { margin-block-end: 3mm; }
-  .paper-reader :where(.paper-subtitle, .paper-abstract p, .paper-scope) { font-size: 11.5pt; }
-  .paper-reader :where(.paper-scroll, .stage-scroll) { overflow: visible; }
-  .paper-reader :where(.paper-scroll, .stage-scroll)::before { display: none; }
-  .paper-reader table {
-    min-width: 0;
-    width: 100%;
-    font-size: 9pt;
-    border-collapse: collapse;
-  }
-  .paper-reader table :where(th, td) { padding: 1.6mm; }
+  .paper-front { padding-block: 3mm; }
+  .paper-abstract, .paper-part, .paper-part + .paper-part { margin: 0; padding: 5mm 0 0; border: 0; }
+  .paper-part > * + *, .paper-part > h3 { margin-top: 3mm; }
+  .paper-kicker, .paper-subtitle, .paper-byline { margin-block: 2mm; }
+  .paper-reader :is(.paper-subtitle,.paper-abstract p,.paper-scope) { font-size: 11.5pt; }
+  .paper-reader :is(.paper-byline,.paper-numbers dt,.reader-equation figcaption,.margin-note,.paper-ratios p) { font-size: 10pt; }
+  .paper-reader .paper-numbers { margin-top: 4mm; }
+  .paper-numbers dd { font-size: 22pt; }
+  .paper-reader :is(.paper-scroll,.stage-scroll) { overflow: visible; }
+  .paper-reader table { min-width: 0; width: 100%; font-size: 9pt; }
+  .paper-reader :is(th,td) { padding: 1.5mm; }
   .paper-reader thead { display: table-header-group; }
   .paper-reader tfoot { display: table-row-group; }
-  .paper-reader :where(tr, figure, pre, .paper-inset, .paper-limit, .paper-records > div, .paper-cam) {
-    break-inside: avoid;
-  }
-  .paper-reader .paper-inset { width: 88%; margin-block: 4mm; }
-  .paper-reader :where(img, picture) { max-width: 100%; height: auto; }
-  .paper-reader figcaption { break-before: avoid; font-size: 9pt; }
-  .paper-reader pre { font-size: 9pt; padding: 3mm; white-space: pre-wrap; }
-  .paper-reader details > * { display: block !important; }
-  .paper-reader details::details-content { display: block; content-visibility: visible; }
-  .paper-reader summary { display: none; }
+  .paper-reader :is(figure,table,tr,pre,.paper-numbers,.paper-inset,.paper-scroll,.paper-cam,.paper-limit,.margin-note,.paper-records,.paper-ratios) { break-inside: avoid; }
+  .paper-inset { padding: 3mm; margin-block: 4mm; }
+  .paper-reader .figure-links a { min-height: 0; font-size: 8.5pt; }
+  .paper-reader figcaption { font-size: 9pt; break-before: avoid; }
+  .paper-reader pre { font-size: 9pt; padding: 3mm; }
+  .paper-cam img { max-height: 36mm; width: auto; }
+  .margin-note { position: static; width: auto; margin-top: 2mm; }
+  .paper-reader a::after { content: none !important; }
 }

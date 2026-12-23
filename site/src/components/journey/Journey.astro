@@ -1,0 +1,117 @@
+---
+import Act from './Act.astro';
+import { camCases, figureMeta, links, models, run, stages } from '../../data/run';
+import '../../styles/journey.css';
+
+const source = camCases[0];
+const pixels = run.imgSize ** 2;
+const channels = run.normalization.mean.length;
+const count = (n: number) => n.toLocaleString('en-US');
+const lines = [
+  'Find the first edges',
+  'Bring nearby edges together',
+  'Join small patterns into larger ones',
+  'See every value in the block',
+];
+const blocks = stages.scratch.slice(0, -1).map((stage, i) => {
+  const [maps, height, width] = stage.shape.split('×').map(Number);
+  return { ...stage, maps, shown: pixels / (height * width), height, width, line: lines[i] };
+});
+const last = blocks[blocks.length - 1]!;
+const stops = [
+  ['start', 'Cat or dog?'], ['one-photo', 'One photo'], ['blocks', 'The blocks'],
+  ['scores', 'Class scores'], ['answers', 'Test answers'], ['look', 'Grad-CAM'],
+];
+---
+<div class="j-journey" id="journey">
+  <div class="j-world" aria-hidden="true">
+    <div class="j-stills"></div>
+    <canvas aria-hidden="true"></canvas>
+    <div class="j-labels"></div>
+  </div>
+  <div class="j-scrim" aria-hidden="true"></div>
+  <nav class="j-path" aria-label="Photo journey">
+    {stops.map(([id, name]) => <a href={`#${id}`} data-stop={id}><span>{name}</span></a>)}
+  </nav>
+
+  <Act id="start" states={['pets', 'photo']}>
+    <p class="j-kicker">An experiment in computer vision</p>
+    <h1 id="title-start">Cat or dog?</h1>
+    <p class="j-lead">You can tell at a glance. A computer gets {count(channels * pixels)} numbers. Two models learned to read them.</p>
+    <div class="j-actions">
+      <a href="#one-photo">Follow one photo</a>
+      <a href="/paper/">Read the paper</a>
+    </div>
+    <p class="j-note">The animals are drawings. The next photo is real.</p>
+    <div class="j-controls" hidden>
+      <label for="j-form">Pets to photo</label>
+      <input id="j-form" type="range" min="0" max="100" value="0" step="1" />
+      <button type="button" data-replay>Replay</button>
+    </div>
+  </Act>
+
+  <Act id="one-photo" states={['photo']}>
+    <p class="j-kicker">The input crop</p>
+    <h2 id="title-one-photo">Would you call this a dog?</h2>
+    <p class="j-lead">Each point is one pixel. The crop is {run.imgSize} pixels wide and {run.imgSize} high. Each pixel gives a red, green and blue value.</p>
+    <p class="j-note">The folder label is {source.actual}. See <a href={figureMeta[5].original}>Fig. {figureMeta[5].id}, column {source.column}</a>.</p>
+    <p class="j-credit"><a href={links.dataset}>Photo from Microsoft Cats and Dogs, via Kaggle</a></p>
+  </Act>
+
+  <Act id="blocks" states={blocks.map((_, i) => `block${i + 1}`)}>
+    <p class="j-kicker">Inside the scratch CNN</p>
+    <h2 id="title-blocks">
+      <span class="j-block-intro">Follow the feature maps</span>
+      {blocks.map(b => <span data-step-heading hidden>{b.line}</span>)}
+    </h2>
+    <div class="j-progress" role="group" aria-label="Choose a network block" hidden>
+      {blocks.map((b, i) => <button type="button" data-step={i} aria-label={`Show ${b.name}`} aria-pressed="false">
+        {b.name}
+      </button>)}
+    </div>
+    <ol class="j-blocks" aria-label="Block shapes">
+      {blocks.map(b => <li data-block>
+        <strong>{b.name}</strong> has {b.maps} maps of {b.width} × {b.height}.
+        {b.shown === b.maps
+          ? ' The points show every value in this block.'
+          : ` The points show ${b.shown} maps.`}
+      </li>)}
+    </ol>
+    <div class="j-count">
+      <strong>{count(pixels)} points</strong>
+      <p>{blocks.map((b, i) => <span data-term>
+        {i > 0 && <span class="j-equals"> = </span>}
+        <span>{b.shown} × {b.height} × {b.width}</span>
+      </span>)}</p>
+    </div>
+    <p class="j-note">The shapes match the network. Fixed example filters set the brightness. The project did not save the trained weights.</p>
+  </Act>
+
+  <Act id="scores" states={['pooled', 'scores']}>
+    <p class="j-kicker">The scratch model’s decision</p>
+    <h2 id="title-scores">One number per map</h2>
+    <p class="j-lead">Take the average of each of the {last.maps} maps. The last layer combines the averages into a Cat score and a Dog score. The larger score gives the answer.</p>
+    <p class="j-note">The points show how the layer works. The project did not save the scratch model’s answer for this dog.</p>
+  </Act>
+
+  <Act id="answers" states={['answers']}>
+    <p class="j-kicker">The test set</p>
+    <h2 id="title-answers">Count the right answers</h2>
+    <p>Both models saw the same {run.split.test} test photos. Each dot stands for one answer in its model’s group.</p>
+    <dl class="j-results">
+      {models.map(model => <div data-model={model.id}>
+        <dt>{model.name}</dt><dd><strong>{model.correct}</strong> right</dd>
+      </div>)}
+    </dl>
+    <p class="j-note">One split, one seed. The totals do not tell us which individual answers changed.</p>
+  </Act>
+
+  <Act id="look" states={['relief']}>
+    <p class="j-kicker">Grad-CAM · Back to the dog</p>
+    <h2 id="title-look">Look beside the dog</h2>
+    <p class="j-lead">ResNet18 picked {source.predicted} ({source.score}%). High ground marks the region that raised the {source.predicted} score. {source.observation}</p>
+    <p class="j-note">The ResNet18 map began at {run.cam.side} × {run.cam.side}. We recovered its shape from the colours in the <a href={figureMeta[5].original}>saved figure</a>.</p>
+    <a class="j-next" href="#sheet">Read the evidence <span aria-hidden="true">↓</span></a>
+  </Act>
+</div>
+<script src="../../scripts/journey.ts"></script>

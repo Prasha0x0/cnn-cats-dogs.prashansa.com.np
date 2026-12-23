@@ -1,0 +1,26 @@
+---
+import Poster from './Poster.astro';
+import manifest from '../../data/scene.json';
+
+interface Props {
+  id: string;
+  states: string[];
+}
+
+const { id, states } = Astro.props;
+const entries: { id: string; labels: { text: string }[] }[] = manifest.states;
+const facts = [...new Set(entries.filter(s => states.includes(s.id)).flatMap(s => s.labels.map(l => l.text)))];
+---
+<section id={id} class="j-act" data-act aria-labelledby={`title-${id}`}>
+  <div class="j-plates" aria-hidden="true">
+    {states.map((state, index) => <Poster state={state} first={index === 0} />)}
+  </div>
+  <div class="j-pin">
+    <div class="j-copy">
+      <slot />
+      {facts.length > 0 && <ul class="j-sr" aria-label="Scene labels">
+        {facts.map(text => <li>{text}</li>)}
+      </ul>}
+    </div>
+  </div>
+</section>

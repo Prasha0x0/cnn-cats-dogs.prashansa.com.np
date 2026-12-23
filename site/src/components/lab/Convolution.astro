@@ -1,59 +1,48 @@
 ---
+import Stage from './Stage.astro';
+import PhotoCredit from './PhotoCredit.astro';
+import { run } from '../../data/run';
 import { imageRegistry } from '../../assets/generated/registry';
-const samples = imageRegistry[5];
+const dog = imageRegistry[5]['input-1'];
+const cat = imageRegistry[5]['input-2'];
+const size = run.imgSize;
 ---
-<section class="lab-card" id="convolution" aria-labelledby="conv-title">
-  <h2 id="conv-title">Apply a filter</h2>
-  <p class="lab-lead">Look for the outline of the dog's ear. An edge filter lights up where nearby pixels change sharply.</p>
-  <figure data-static>
-    <img src={samples['input-1'].src} width={samples['input-1'].width} height={samples['input-1'].height} class="lab-sample" alt="The dog from the first test crop in Fig. 5." fetchpriority="high" />
-    <figcaption>The filter reads a square of nine grey pixels at a time.</figcaption>
-  </figure>
-  <div data-work hidden>
-    <div class="lab-controls">
-      <label>Bundled sample
-        <select data-sample>
-          <option value={samples['input-1'].src}>Dog, column 1</option>
-          <option value={samples['input-2'].src}>Cat, column 2</option>
-          <option value="local" disabled>Your photo</option>
-        </select>
-      </label>
-      <label>Choose your own photo
-        <input data-file type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="conv-private" />
-      </label>
-      <label>Filter
-        <select data-preset><option value="edge">Edge</option><option value="blur">Blur</option><option value="sharpen">Sharpen</option><option value="custom">Custom</option></select>
-      </label>
-      <button type="button" data-reset>Reset filter and photo</button>
-    </div>
-    <fieldset data-editor hidden>
-      <legend>Custom weights</legend>
-      <p>Enter nine numbers. Apply uses each weight as entered.</p>
-      <div class="lab-kernel">
-        {Array.from({ length: 9 }, (_, i) => <label>R{1 + Math.floor(i / 3)} C{1 + i % 3}<input type="number" step="any" required value={i === 4 ? 1 : 0} /></label>)}
+<Stage id="convolution" plate="Plate 01 / Pixels" title="Find an edge" goal="Move a small filter across the photo to see how nine neighbours set one grey value." challenge="Find the rim of the dog's ear. Move one pixel into the fur and compare the sum.">
+  <div slot="visual">
+    <figure data-static><img class="lab-square" src={dog.src} width={dog.width} height={dog.height} alt="The dog from the first test crop." /><figcaption>The filter reads a square of nine grey pixels at a time.</figcaption></figure>
+    <div data-interactive>
+      <figure>
+        <div class="lab-photo-surface" data-surface>
+          <canvas data-photo width={size} height={size} aria-label="Input photo"></canvas>
+          <span class="lab-window" aria-hidden="true"></span>
+        </div>
+        <figcaption>Input photo. Point, tap or use the row and column controls.</figcaption>
+      </figure>
+      <div class="lab-previews">
+        <figure><canvas data-grey width={size} height={size} aria-label="Grey input"></canvas><figcaption>Grey input</figcaption></figure>
+        <figure><canvas data-output width={size} height={size} aria-label="Filtered output"></canvas><figcaption>Output pixels</figcaption></figure>
       </div>
-      <button data-apply type="button">Apply weights</button>
-    </fieldset>
-    <div class="lab-pixels">
-      {['Original RGB', 'Grey input', 'Filter output'].map(label => <figure>
-        <canvas width="96" height="96" role="img" aria-label={`${label}, 96 by 96 pixels`}></canvas>
-        <figcaption>{label}</figcaption>
-      </figure>)}
-    </div>
-    <p data-mapping></p>
-    <details>
-      <summary>Inspect the centre pixel</summary>
-      <p>Read each grid from left to right. The centre is at column 49, row 49, counting from one.</p>
-      <div class="lab-controls">
-        <div><b>Grey input patch</b><pre data-patch></pre></div>
-        <div><b>Effective weights</b><pre data-weights></pre></div>
+      <div class="lab-pair">
+        {['Column', 'Row'].map(label => <label>{label}<input type="range" data-axis={label} min="1" max={size} value={Math.floor(size / 2) + 1} /></label>)}
       </div>
-      <p data-math></p>
-    </details>
+    </div>
   </div>
-  <p id="conv-private">Your browser opens JPEG, PNG and WebP files in memory. It takes a square crop from the centre and resizes it to 96 × 96. Your photo stays on your device. Choosing a file sends no network request.</p>
-  <p class="lab-credit">Bundled samples, Fig. 5. <a href="https://www.kaggle.com/datasets/shaunthesheep/microsoft-catsvsdogs-dataset">Photos from Microsoft Cats and Dogs, via Kaggle</a>. <a href="/originals/grad_cam.png">Open original figure</a>.</p>
-  <p class="lab-note"><strong>For ML students.</strong> This example uses fixed weights on one grey channel. The scratch CNN learned weights across input channels. Here the window keeps its orientation, as in a CNN layer. At the border, this browser example repeats the nearest pixel. The scratch CNN’s 3 × 3 convolutions use one pixel of zero padding.</p>
-  <p role="status" class="lab-status"></p>
-</section>
-<script src="../../scripts/lab/convolution.ts"></script>
+  <div data-interactive>
+    <label>Filter<select data-preset>{['Edge', 'Vertical', 'Horizontal', 'Sharpen', 'Blur', 'Emboss', 'Custom'].map(name => <option>{name}</option>)}</select></label>
+    <fieldset><legend>Pixel × weight</legend>
+      <div class="lab-products">{Array.from({length: 9}, () => <span data-term></span>)}</div>
+      <p class="lab-result" data-sum></p>
+      <small data-mapping></small>
+    </fieldset>
+    <details><summary>Edit the nine weights</summary>
+      <div class="lab-kernel">{Array.from({length: 9}, (_, i) => <label>R{1 + Math.floor(i / 3)} C{1 + i % 3}<input data-weight type="number" step="1" value={i === 4 ? 8 : -1} /></label>)}</div>
+      <p>For blur, each displayed weight is divided by nine. Enter whole weights or decimals. Editing uses the values as entered.</p>
+    </details>
+    <div class="lab-buttons"><button data-play>Play sweep</button><button data-reset>Reset</button></div>
+    <label>Sample<select data-sample><option value={dog.src}>Dog, column 1</option><option value={cat.src}>Cat, column 2</option><option value="local" disabled>Your photo</option></select></label>
+    <label class="lab-drop">Choose or drop a photo<input data-file type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="lab-privacy" /></label>
+  </div>
+  <p id="lab-privacy">Your photo never leaves the browser. It opens JPEG, PNG and WebP files in memory. It takes a centre square and resizes it to {size} × {size}. This filter does not predict a label.</p>
+  <p slot="note">This filter uses fixed weights on one grey channel. The scratch CNN learned weights across input channels. The window keeps its orientation as it slides. Here the nearest pixel repeats at the border. The scratch CNN used one pixel of zero padding for its 3 × 3 convolutions.</p>
+  <PhotoCredit slot="credit" />
+</Stage>

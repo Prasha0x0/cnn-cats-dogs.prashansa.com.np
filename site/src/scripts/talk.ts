@@ -1,186 +1,204 @@
 function enhanceTalk(root: HTMLElement) {
   function get<T extends HTMLElement>(selector: string): T {
-    const element = root.querySelector<T>(selector);
-    if (!element) throw new Error(`Missing presentation element ${selector}`);
-    return element;
+    const node = root.querySelector<T>(selector);
+    if (!node) throw Error(`Missing presentation element ${selector}`);
+    return node;
   }
 
-  const frames = Array.from(root.querySelectorAll<HTMLElement>("[data-slide]"));
-  const headings = frames.map(frame => frame.querySelector<HTMLElement>("[data-heading]")!);
-  const hashes = frames.map(frame => `#s-${frame.dataset.slide}`);
-  const progress = get<HTMLProgressElement>("progress");
-  const position = get("[data-position]");
-  const live = get("[data-live]");
-  const controls = get("[data-js-controls]");
-  const prev = get<HTMLButtonElement>('[data-action="prev"]');
+  const slides = Array.from(root.querySelectorAll<HTMLElement>("[data-slide]"));
+  const frames = slides.map(s => s.querySelector<HTMLElement>(".talk-frame")!);
+  const headings = slides.map(s => s.querySelector<HTMLElement>("[data-heading]")!);
+  const ticks = Array.from(root.querySelectorAll<HTMLAnchorElement>("[data-tick]"));
+  const previews = Array.from(root.querySelectorAll<HTMLAnchorElement>("[data-jump]"));
+  const previous = get<HTMLButtonElement>('[data-action="prev"]');
   const next = get<HTMLButtonElement>('[data-action="next"]');
   const full = get<HTMLButtonElement>('[data-action="full"]');
   const dialog = get<HTMLDialogElement>("#talk-panel");
-  const dialogTitle = get("#talk-panel-title");
-  const notes = get('[data-panel="notes"]');
-  const panels = Array.from(dialog.querySelectorAll<HTMLElement>("[data-panel]"));
-  const jumps = Array.from(dialog.querySelectorAll<HTMLAnchorElement>("[data-jump]"));
+  const status = get("[data-live]");
   const stage = get(".talk-stack");
+  const panels = Array.from(dialog.querySelectorAll<HTMLElement>("[data-panel]"));
+  const interactive = "a,button,input,select,textarea,summary,[contenteditable=true],[role=slider]";
   let index = -1;
-  let invoker: HTMLElement | null = null;
+  let prepared = false;
 
-  function hashIndex() {
-    const canonical = hashes.indexOf(location.hash);
-    if (canonical >= 0) return canonical;
-    const alias = frames.findIndex(frame => `#${frame.id}` === location.hash);
-    return alias < 0 ? 0 : alias;
+  function fromHash() {
+    const match = slides.findIndex((s, i) =>
+      [s.id, frames[i]!.id, headings[i]!.id].some(id => location.hash === `#${id}`));
+    return match < 0 ? 0 : match;
   }
 
   function display(i: number, focus: boolean) {
+    if (i < 0 || i >= slides.length) return;
     if (dialog.open) dialog.close();
     index = i;
-    frames.forEach((frame, n) => { frame.hidden = n !== i; });
-    const number = `Slide ${i + 1} of ${frames.length}`;
-    position.textContent = number;
-    progress.value = i + 1;
-    progress.textContent = number;
-    prev.disabled = i === 0;
-    next.disabled = i === frames.length - 1;
-    jumps.forEach((link, n) => {
-      if (n === i) link.setAttribute("aria-current", "step");
-      else link.removeAttribute("aria-current");
-    });
-    live.textContent = `${number}: ${headings[i]!.textContent?.trim()}`;
-    if (focus) {
-      headings[i]!.focus({ preventScroll: true });
-      root.scrollIntoView({ block: "nearest", behavior: "instant" });
-      if (root.getBoundingClientRect().top < 0 && root.offsetHeight > innerHeight) {
-        root.scrollIntoView({ block: "start", behavior: "instant" });
-      }
+    slides.forEach((s, n) => { s.hidden = i !== n; });
+    for (const links of [ticks, previews]) {
+      links.forEach((link, n) => {
+        if (i === n) link.setAttribute("aria-current", "step");
+        else link.removeAttribute("aria-current");
+      });
     }
+    previous.disabled = i === 0;
+    next.disabled = i === slides.length - 1;
+    get("[data-position]").textContent = `${i + 1} / ${slides.length}`;
+    status.textContent = `Slide ${i + 1} of ${slides.length}. ${headings[i]!.textContent}`;
+    stage.scrollTop = 0;
+    if (focus) headings[i]!.focus({ preventScroll: true });
   }
 
   function go(i: number) {
-    if (i < 0 || i >= frames.length) return;
-    if (i !== index) history.pushState(null, "", hashes[i]);
+    if (i < 0 || i >= slides.length) return;
+    if (index !== i) history.pushState(null, "", `#${slides[i]!.id}`);
     display(i, true);
   }
 
-  function sync(focus: boolean) {
-    const i = hashIndex();
-    if (location.hash && location.hash !== hashes[i]) history.replaceState(history.state, "", hashes[i]);
-    if (index !== i) display(i, focus);
+  function prepareOverview() {
+    if (prepared) return;
+    previews.forEach((link, i) => {
+      const copy = frames[i]!.cloneNode(true) as HTMLElement;
+      copy.removeAttribute("id");
+      copy.inert = true;
+      copy.setAttribute("aria-hidden", "true");
+      copy.querySelectorAll("[id]").forEach(node => node.removeAttribute("id"));
+      copy.querySelectorAll("a").forEach(anchor => {
+        const text = document.createElement("span");
+        text.textContent = anchor.textContent;
+        anchor.replaceWith(text);
+      });
+      link.querySelector(".miniature")!.append(copy);
+    });
+    prepared = true;
   }
 
-  function openPanel(name: string, trigger: HTMLElement) {
-    invoker = trigger;
-    panels.forEach(panel => { panel.hidden = panel.dataset.panel !== name; });
+  function openPanel(name: string) {
+    if (name === "overview") prepareOverview();
     if (name === "notes") {
-      dialogTitle.textContent = `Notes for slide ${index + 1}: ${headings[index]!.textContent}`;
-      const original = frames[index]!.querySelector<HTMLElement>("[data-note]")!;
-      notes.replaceChildren(original.cloneNode(true));
-    } else {
-      dialogTitle.textContent = name === "overview" ? "Slide overview" : "Keyboard shortcuts";
+      const notes = slides[index]!.querySelector("[data-note]")!;
+      get('[data-panel="notes"]').replaceChildren(notes.cloneNode(true));
     }
+    panels.forEach(p => { p.hidden = p.dataset.panel !== name; });
+    get("#talk-panel-title").textContent = name === "notes" ?
+      `Slide ${index + 1} · ${headings[index]!.textContent}` :
+      name === "overview" ? "Slide overview" : "Keyboard shortcuts";
     dialog.showModal();
-    if (name === "overview") jumps[index]?.focus();
-    else get("[data-close]").focus();
+    if (name === "overview") previews[index]?.focus();
   }
 
-  function dismiss() {
-    dialog.close();
-    if (invoker?.isConnected) invoker.focus({ preventScroll: true });
-    invoker = null;
-  }
-
-  async function toggleFull() {
+  async function fullscreen() {
     if (full.disabled) return;
     try {
       if (document.fullscreenElement) await document.exitFullscreen();
       else await root.requestFullscreen();
     } catch {
-      live.textContent = "Full screen is unavailable in this window.";
+      status.textContent = "Full screen is unavailable in this window.";
     }
   }
-
-  full.disabled = !document.fullscreenEnabled || typeof root.requestFullscreen !== "function";
+  full.disabled = !document.fullscreenEnabled || !root.requestFullscreen;
   document.addEventListener("fullscreenchange", () => {
     const active = document.fullscreenElement === root;
     full.setAttribute("aria-pressed", String(active));
     full.textContent = active ? "Exit full screen" : "Full screen";
   });
 
-  controls.addEventListener("click", event => {
-    const button = (event.target as Element).closest<HTMLButtonElement>("button[data-action]");
-    if (!button) return;
-    const action = button.dataset.action!;
+  root.addEventListener("click", event => {
+    if (!(event.target instanceof Element)) return;
+    if (event.target.closest("[data-close]")) { dialog.close(); return; }
+    const link = event.target.closest<HTMLAnchorElement>("[data-tick],[data-jump]");
+    if (link && !(event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)) {
+      event.preventDefault();
+      go(Number(link.dataset.tick ?? link.dataset.jump));
+      return;
+    }
+    const action = event.target.closest<HTMLElement>("[data-action]")?.dataset.action;
     if (action === "prev") go(index - 1);
     else if (action === "next") go(index + 1);
-    else if (action === "full") void toggleFull();
-    else if (action === "print") window.print();
-    else openPanel(action, button);
+    else if (action === "full") void fullscreen();
+    else if (action) openPanel(action);
   });
 
-  get("[data-close]").addEventListener("click", dismiss);
-  dialog.addEventListener("cancel", event => {
-    event.preventDefault();
-    dismiss();
-  });
-  dialog.addEventListener("click", event => {
-    const link = (event.target as Element).closest<HTMLAnchorElement>("[data-jump]");
-    if (!link || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    dialog.close();
-    go(Number(link.dataset.jump));
-  });
-
-  const interactive = "input, select, textarea, button, a[href], summary, [contenteditable]:not([contenteditable=false]), [role=button], [role=slider]";
   document.addEventListener("keydown", event => {
-    if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.altKey || event.metaKey || dialog.open) return;
+    if (dialog.open || event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
     const target = event.target;
-    if (!(target instanceof Element) || (!root.contains(target) && target !== document.body)) return;
-    if (target.closest(interactive)) return;
-    if (event.shiftKey && event.key !== " " && event.key !== "?") return;
-    const key = event.key.toLowerCase();
-    const trigger = target instanceof HTMLElement && root.contains(target) ? target : headings[index]!;
-    switch (key) {
-      case "arrowleft": case "arrowup": case "pageup": go(index - 1); break;
+    if (!(target instanceof Element) || (!root.contains(target) && target !== document.body) || target.closest(interactive)) return;
+    switch (event.key.toLowerCase()) {
       case "arrowright": case "arrowdown": case "pagedown": go(index + 1); break;
+      case "arrowleft": case "arrowup": case "pageup": go(index - 1); break;
       case " ": go(index + (event.shiftKey ? -1 : 1)); break;
       case "home": go(0); break;
-      case "end": go(frames.length - 1); break;
-      case "f": if (!event.repeat) void toggleFull(); break;
-      case "n": if (!event.repeat) openPanel("notes", trigger); break;
-      case "o": if (!event.repeat) openPanel("overview", trigger); break;
-      case "?": if (!event.repeat) openPanel("help", trigger); break;
+      case "end": go(slides.length - 1); break;
+      case "f": if (!event.repeat) void fullscreen(); break;
+      case "o": openPanel("overview"); break;
+      case "n": openPanel("notes"); break;
+      case "?": openPanel("help"); break;
       default: return;
     }
     event.preventDefault();
   });
 
-  let start: { x: number; y: number; id: number } | undefined;
-  stage.addEventListener("touchstart", event => {
-    const touch = event.touches[0];
-    start = undefined;
-    if (event.touches.length !== 1 || !touch || (event.target as Element).closest(interactive)) return;
-    start = { x: touch.clientX, y: touch.clientY, id: touch.identifier };
+  let origin: Touch | undefined;
+  stage.addEventListener("touchstart", e => {
+    origin = e.touches.length === 1 && !(e.target as Element).closest(interactive) ? e.touches[0] : undefined;
   }, { passive: true });
-  stage.addEventListener("touchmove", event => {
-    if (event.touches.length !== 1) start = undefined;
-  }, { passive: true });
-  stage.addEventListener("touchcancel", () => { start = undefined; }, { passive: true });
-  stage.addEventListener("touchend", event => {
-    const origin = start;
-    start = undefined;
-    const end = event.changedTouches[0];
-    if (!origin || event.touches.length || !end || end.identifier !== origin.id) return;
-    const dx = end.clientX - origin.x;
-    const dy = end.clientY - origin.y;
-    if (Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)) go(index + (dx < 0 ? 1 : -1));
+  stage.addEventListener("touchcancel", () => { origin = undefined; });
+  stage.addEventListener("touchend", e => {
+    const start = origin;
+    origin = undefined;
+    const end = e.changedTouches[0];
+    if (!start || !end || e.touches.length || end.identifier !== start.identifier) return;
+    const dx = end.clientX - start.clientX;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > 1.6 * Math.abs(end.clientY - start.clientY)) go(index + (dx < 0 ? 1 : -1));
   }, { passive: true });
 
-  window.addEventListener("popstate", () => sync(true));
-  window.addEventListener("hashchange", () => sync(true));
-  const deepLink = Boolean(location.hash);
-  sync(deepLink);
-  controls.hidden = false;
+  const sync = () => { if (fromHash() !== index) display(fromHash(), true); };
+  window.addEventListener("popstate", sync);
+  window.addEventListener("hashchange", sync);
   root.classList.add("talk-ready");
+  get("[data-js-controls]").hidden = false;
+  display(fromHash(), Boolean(location.hash));
 }
 
-const root = document.querySelector<HTMLElement>("[data-talk]");
-if (root) enhanceTalk(root);
+function enhancePaper(article: HTMLElement) {
+  const contents = Array.from(article.querySelectorAll<HTMLAnchorElement>("#contents a"));
+  const sections = contents.map(a => document.getElementById(a.hash.slice(1))!);
+  let pending = false;
+  function update() {
+    pending = false;
+    const top = (document.querySelector(".site-header")?.getBoundingClientRect().bottom ?? 60) + 32;
+    let current = -1;
+    sections.forEach((s, i) => { if (s.getBoundingClientRect().top <= top) current = i; });
+    if (innerHeight + scrollY >= document.documentElement.scrollHeight - 2) current = contents.length - 1;
+    contents.forEach((a, i) => {
+      if (current === i) a.setAttribute("aria-current", "location");
+      else a.removeAttribute("aria-current");
+    });
+  }
+  const schedule = () => {
+    if (!pending) { pending = true; requestAnimationFrame(update); }
+  };
+  window.addEventListener("scroll", schedule, { passive: true });
+  window.addEventListener("resize", schedule);
+  window.addEventListener("load", schedule);
+  update();
+  const copy = article.querySelector<HTMLButtonElement>("[data-copy]")!;
+  const feedback = article.querySelector<HTMLElement>("[data-copy-status]")!;
+  const citation = article.querySelector<HTMLElement>("#citation-text")!;
+  copy.hidden = false;
+  copy.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(citation.textContent ?? "");
+      feedback.textContent = "Citation copied.";
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(citation);
+      const selection = window.getSelection();
+      selection?.removeAllRanges();
+      selection?.addRange(range);
+      feedback.textContent = "Citation selected. Use the copy command on your device.";
+    }
+  });
+}
+
+const talk = document.querySelector<HTMLElement>("[data-talk]");
+if (talk) enhanceTalk(talk);
+const paper = document.querySelector<HTMLElement>(".paper-reader");
+if (paper) enhancePaper(paper);

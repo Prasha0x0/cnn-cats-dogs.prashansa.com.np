@@ -1,0 +1,80 @@
+---
+interface Props { variant?: 'yarn' | 'fetch' | 'fish' | 'homeward' }
+const { variant = 'yarn' } = Astro.props;
+
+// Each character is one cell. The face, chest and legs have separate colours.
+const sprites = {
+  catWalk: [
+    '..........a...a', '.aa.......aa.aa', 'aa........aaaaa', 'a.........aabca',
+    'aa.......aaaaaab', '.aa.aaaaaaaabba', '..aaaaaaaaaaab', '...aaaaaaaaaa',
+    '....aaa...aaa', '....aa.....aa', '...aa......a.a', '..aaa......a.aa'
+  ],
+  catSit: [
+    '.......a....a', '.......aa..aa', '.......aaaaaa', '.......acabba',
+    '.......aaaaaab', '......aaaabb', '.....aaaaabb', '....aaaaaaab',
+    'a..aaaaaaaab', 'aa.aaaaaaaba', '.aaaaaaaaaba', '..aaaaaaaaabaa'
+  ],
+  catStretch: [
+    '..aa', '.aa', '.a', '.aa', '..aaaa......a..a', '...aaaa.....aaaa',
+    '...aaaaaa..aaaca', '...aaaaaaaaaaaabb', '...aaa.aaaaaaaa', '..aaa.....aaaa',
+    '..aa.......aaaaa', '.aaa.........aaaa'
+  ],
+  dogWalk: [
+    '.........dddd', '........daaddd', '........daadcddd', '........daaddbbc',
+    '.d......daaddbb', '.dd....dddabbb', '..ddddddddddb', '...dddddddddb',
+    '....ddddddddd', '....dda...ddd', '...dd.a....d.d', '..ddd.aa...dd.dd'
+  ],
+  dogSniff: [
+    '', '', 'd', 'dd', '.dd..dddd', '..dddddddd..ddd',
+    '...dddddddddaadd', '...dddddddddaacdd', '....ddd.ddddaadbbbc',
+    '...dda...dddaaabbb', '...d.a....dd..aa', '..dd.aa...ddd'
+  ],
+  dogSit: [
+    '......ddddd', '.....daadddd', '.....daadcddd', '.....daaddbbbc',
+    '.....daaddbbb', '......dddbbb', '.....dddddbb', '....ddddddbb',
+    '...dddddddbb', 'd..dddddda.b', 'ddddddddda.b', '..ddddddda.bbb'
+  ],
+  yarn: ['..ttt', '.tbbtt', 'tttbbtt', 'tbttbtt', '.ttttt..tt', '..tttttt..t'],
+  ball: ['.ttt', 'tbbtt', 'ttbtt', 'tttbt', '.ttt'],
+  fish: ['.b...b..b...a', 'aab..b..b..aa', '.aaaaaaaaaaaa', 'aab..b..b..aa', '.b...b..b...a']
+} as const;
+
+type Sprite = keyof typeof sprites;
+const walks: Record<NonNullable<Props['variant']>, readonly Sprite[]> = {
+  yarn: ['catStretch','yarn','dogSniff','catWalk'],
+  fetch: ['dogWalk','ball','catSit','dogSniff'],
+  fish: ['catWalk','fish','dogSit','catStretch'],
+  homeward: ['dogSit','catWalk','yarn','dogWalk','catSit','fish']
+};
+const colours: Record<string, string> = { a: 'fur', b: 'bib', c: 'eye', d: 'coat', t: 'thread' };
+function draw(rows: readonly string[]) {
+  const paths = new Map<string,string[]>();
+  rows.forEach((row, y) => {
+    for (const match of row.matchAll(/([abcdt])\1*/g)) {
+      const colour = colours[match[1]];
+      const runs = paths.get(colour) ?? [];
+      runs.push(`M${match.index} ${y}h${match[0].length}v1h-${match[0].length}z`);
+      paths.set(colour, runs);
+    }
+  });
+  return Array.from(paths, ([colour, runs]) => ({colour, d: runs.join('')}));
+}
+const walk = walks[variant];
+const pattern = `frieze-${variant}-${crypto.randomUUID()}`;
+---
+<svg class="pixel-frieze" width="100%" height="54" aria-hidden="true" focusable="false">
+  <defs>
+    <pattern id={pattern} patternUnits="userSpaceOnUse" width={walk.length * 78} height="54">
+      <g transform="scale(3)">
+        {walk.map((name, i) => <g transform={`translate(${i*26+2} ${15-sprites[name].length})`}>
+          {draw(sprites[name]).map(({colour,d}) => <path class={colour} d={d}/>)}
+        </g>)}
+        {walk.map((_, i) => <g transform={`translate(${i*26} 0)`}>
+          <path class="stitch" d="M0 16h26v1H0zM2 2h2v1H2zm6-1h1v1H8zm12 1h2v1h-2z"/>
+          <path class="thread" d="M2 16h2v1H2zm12 1h2v1h-2z"/>
+        </g>)}
+      </g>
+    </pattern>
+  </defs>
+  <rect width="100%" height="54" fill={`url(#${pattern})`}/>
+</svg>

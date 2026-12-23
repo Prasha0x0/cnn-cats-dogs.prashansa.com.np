@@ -1,37 +1,31 @@
 ---
-import StageTable from '../StageTable.astro';
-import { stages } from '../../data/run';
-const options = [
-  { key: 'scratch', label: 'Scratch CNN' },
-  { key: 'resnet', label: 'ResNet18' },
-] as const;
+import Stage from './Stage.astro';
+import { models, run, stages } from '../../data/run';
+const input = { name: 'RGB input', shape: `3 × ${run.imgSize} × ${run.imgSize}`, parameters: 0, operation: 'Supply the three normalised colour channels.' };
+const sequences = models.map(m => [input, ...stages[m.id]]);
+const number = (n: number) => n.toLocaleString('en-GB');
 ---
-<section class="lab-card" id="shape-walk" aria-labelledby="shape-title">
-  <h2 id="shape-title">Follow the tensor</h2>
-  <p class="lab-lead">A tensor is an array of numbers. This photo starts as three grids of 96 × 96 numbers, one grid each for red, green and blue. A filter produces a new grid called a feature map. After the first scratch CNN block, there are 32 maps. Each has 48 rows and 48 columns.</p>
-  <div data-work hidden>
-    <div class="lab-controls">
-      <label>Model
-        <select>{options.map(({key, label}) => <option value={key} data-stages={JSON.stringify(stages[key])}>{label}</option>)}</select>
-      </label>
-      <button type="button" data-prev>Previous stage</button>
-      <button type="button" data-next>Next stage</button>
-      <button type="button" data-reset>Reset stages</button>
-    </div>
-    <figure class="lab-stage">
-      <div class="lab-stage-track" aria-hidden="true"><span>Photo</span><span>Feature maps</span><span>Scores</span></div>
-      <figcaption>
-        <small data-index></small>
-        <h3 data-stage></h3>
-        <strong class="lab-number" data-shape></strong>
-        <p data-op></p>
-        <p data-params></p>
-      </figcaption>
-    </figure>
+<Stage id="shape-walk" plate="Plate 02 / Architecture" title="Walk through the layers" goal="Follow the size of each map and the number of maps as the photo passes through a model." challenge="Find the first stage where the two models produce the same shape. Compare the parameter counts.">
+  <figure slot="visual">
+    <svg data-sheets viewBox="0 0 340 230" role="img" aria-label="Three input sheets, one each for red, green and blue">
+      <g data-stack>{[0,1,2].map(i => <path d={`M ${28+i*3} ${133-i*3} l 110 -50 l 110 50 l -110 50 Z`} />)}</g>
+    </svg>
+    <figcaption>One sheet per channel. Width and height use the same scale at each stage. The gaps separate the sheets.</figcaption>
+  </figure>
+  <div data-interactive>
+    <label>Model<select>{models.map((m,i) => <option value={m.id} data-sequence={JSON.stringify(sequences[i])}>{m.name}</option>)}</select></label>
+    <label>Stage<input data-step type="range" min="0" max={sequences[0].length - 1} value="0" /></label>
+    <div class="lab-buttons"><button data-back>Previous</button><button data-next>Next</button><button data-reset>Reset</button></div>
+    <h3 data-name></h3><p class="lab-result" data-shape></p><p data-operation></p>
+    <label>Parameters so far<progress value="0" max="1"></progress></label><p data-count></p>
   </div>
-  <p>Read each shape as channels × height × width. The input is 3 × 96 × 96. At the end, each model gives one score for Cat and one for Dog.</p>
-  <details><summary>Read both stage tables</summary><StageTable model="scratch" /><StageTable model="resnet" /></details>
-  <p class="lab-note"><strong>For ML students.</strong> Let <code>in</code> and <code>out</code> count the input and output channels. Each 3 × 3 convolution in the scratch CNN has 9 × in × out filter weights and one bias per output channel. Batch normalization adds a scale and an offset per output channel. Together these give 9 × in × out + 3 × out trainable parameters. Running statistics are buffers. The ResNet18 stem produces 64 × 48 × 48 before max pooling.</p>
-  <p role="status" class="lab-status"></p>
-</section>
-<script src="../../scripts/lab/shape-walk.ts"></script>
+  <p>A tensor is an array of numbers. Read a shape as channels × height × width. A filter makes a new grid called a feature map. The head gives one score per class.</p>
+  <details slot="strip"><summary>Read every stage in both models</summary>
+    {models.map((m,i) => <div class="lab-table-wrap" tabindex="0" role="region" aria-label={`${m.name} stages`}><table>
+      <caption>{m.name}</caption><thead><tr>{['Stage','Operation','Output','Parameters'].map(h => <th scope="col">{h}</th>)}</tr></thead>
+      <tbody>{sequences[i].map(s => <tr><th scope="row">{s.name}</th><td>{s.operation.replace('normalization','normalisation')}</td><td>{s.shape}</td><td>{number(s.parameters)}</td></tr>)}</tbody>
+      <tfoot><tr><th scope="row" colspan="3">Total</th><td>{number(m.parameters)}</td></tr></tfoot>
+    </table></div>)}
+  </details>
+  <p slot="note">A scratch convolution has 9 × input channels × output channels filter weights and one bias per output channel. Batch normalisation adds a scale and an offset per output channel. Together these give 9 × in × out + 3 × out trainable parameters. Running statistics are buffers. The ResNet18 stem gives 64 × 48 × 48 before max pooling.</p>
+</Stage>

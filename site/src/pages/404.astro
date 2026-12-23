@@ -1,9 +1,24 @@
 ---
 import Base from '../layouts/Base.astro';
+import '../styles/story.css';
 ---
-<Base title="Page not found" description="Return to the cats and dogs story or explore the experiment in the Lab." route="/404.html" noindex>
-  <section class="missing"><p class="error-number">404</p><h1>Page not found</h1>
-    <p>This address does not lead to a page. Read the story or try an activity in the Lab.</p>
-    <div class="choices"><a class="action" href="/">Return to the story</a><a href="/lab/">Open the Lab</a></div>
+<Base title="Page not found" description="Return to the cats and dogs story or explore the experiment in the lab." route="/404.html" noindex>
+  <section class="wrap missing">
+    <svg viewBox="0 0 160 68" role="img" aria-label="A pixel cat reaches over a shelf. A loose page tumbles from its paw.">
+      <path class="stitch" d="M2 42h101v3H2zM9 45h5v9H9zm78 0h5v9h-5z"/>
+      <path class="fur" d="M27 21h4v-3h5v5h-5v9h4v3h6v-7h4v-5h8v-3h15v-9h3v3h3v3h6v-3h3v-3h3v15h4v4h-6v3h6v2h7v2h5v4h-9v-2h-8v-3h-9v6h-6v-7H56v4h-4v3H40v-3h-8v-3h-5z"/>
+      <path class="bib" d="M72 27h11v3h-4v3h-7zM46 38h6v2h-6z"/>
+      <path class="eye" d="M72 21h3v3h-3zm9-1h3v3h-3zm4 6h4v2h-4z"/>
+      <path class="thread" d="M102 28h2v5h-2zm6 4h3v2h-3zm-2 4h4v2h-4z"/>
+      <g transform="translate(116 35) rotate(23)">
+        <rect x="0" y="0" width="21" height="26" fill="var(--card)" stroke="var(--ink)"/>
+        <path class="thread" d="M3 4h14v3H3z"/>
+        <path class="fur" d="M3 11h13v1H3zm0 4h10v1H3zm0 4h12v1H3z"/>
+      </g>
+    </svg>
+    <p class="kicker">404</p>
+    <h1>Page not found</h1>
+    <p class="lead">One page has slipped off the shelf. You can still follow the story or try a filter in the lab.</p>
+    <nav class="actions" aria-label="Find a page"><a class="btn" href="/">Return to the story</a><a href="/lab/">Open the lab</a></nav>
   </section>
 </Base>

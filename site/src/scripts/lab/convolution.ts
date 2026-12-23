@@ -1,151 +1,218 @@
 import { applyFilter } from '../../data/filter';
+import { all, announce, clamp, find, picture, ready } from './shared';
 
-const side = 96;
-const identity = [0, 0, 0, 0, 1, 0, 0, 0, 0];
 const presets: Record<string, number[]> = {
-  edge: [-1, -1, -1, -1, 8, -1, -1, -1, -1],
-  blur: Array(9).fill(1 / 9),
-  sharpen: [0, -1, 0, -1, 5, -1, 0, -1, 0],
+  Edge: [-1,-1,-1,-1,8,-1,-1,-1,-1],
+  Vertical: [-1,0,1,-2,0,2,-1,0,1],
+  Horizontal: [-1,-2,-1,0,0,0,1,2,1],
+  Sharpen: [0,-1,0,-1,5,-1,0,-1,0],
+  Blur: Array<number>(9).fill(1),
+  Emboss: [-2,-1,0,-1,1,1,0,1,2]
 };
 
-async function mount(root: HTMLElement) {
-  const get = <T extends Element>(s: string) => root.querySelector<T>(s)!;
-  const status = get<HTMLElement>('[role=status]');
-  const work = get<HTMLElement>('[data-work]');
-  const sample = get<HTMLSelectElement>('[data-sample]');
-  const preset = get<HTMLSelectElement>('[data-preset]');
-  const file = get<HTMLInputElement>('[data-file]');
-  const editor = get<HTMLFieldSetElement>('[data-editor]');
-  const inputs = Array.from(editor.querySelectorAll('input'));
-  const contexts = Array.from(root.querySelectorAll('canvas'), c => c.getContext('2d'));
-  const [original, grayCanvas, result] = contexts;
-  if (!original || !grayCanvas || !result) return;
-  const buffer = document.createElement('canvas');
-  buffer.width = buffer.height = side;
-  const source = buffer.getContext('2d', { willReadFrequently: true });
-  if (!source) return;
-  let gray = new Float64Array(side * side);
-  let custom = [...identity];
+export async function convolution(root: HTMLElement) {
+  const photo = find<HTMLCanvasElement>(root,'[data-photo]');
+  const side = photo.width;
+  const count = side * side;
+  const source = photo.getContext('2d', {willReadFrequently: true});
+  const greyContext = find<HTMLCanvasElement>(root,'[data-grey]').getContext('2d');
+  const output = find<HTMLCanvasElement>(root,'[data-output]').getContext('2d');
+  if (!source || !greyContext || !output) return;
+  const surface = find(root,'[data-surface]');
+  const cursor = find(root,'.lab-window');
+  const terms = all(root,'[data-term]');
+  const axes = all<HTMLInputElement>(root,'[data-axis]');
+  const play = find<HTMLButtonElement>(root,'[data-play]');
+  const file = find<HTMLInputElement>(root,'[data-file]');
+  const sample = find<HTMLSelectElement>(root,'[data-sample]');
+  const preset = find<HTMLSelectElement>(root,'[data-preset]');
+  const inputs = all<HTMLInputElement>(root,'[data-weight]');
+  const grey = new Uint8ClampedArray(count);
+  let result = new Uint8ClampedArray(count) as Uint8ClampedArray;
+  const raster = output.createImageData(side, side);
+  let weights = [...presets.Edge];
+  let position = Math.floor(side / 2) * (side + 1);
+  let painted = count;
+  let timer: number | undefined;
   let version = 0;
-  let objectUrl = '';
   let committed = sample.value;
-  let sourceName = sample.selectedOptions[0].text;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const still = () => reduced.matches || document.documentElement.hasAttribute('data-still');
 
-  function revoke() {
-    if (objectUrl) URL.revokeObjectURL(objectUrl);
-    objectUrl = '';
+  function stop() {
+    window.clearInterval(timer);
+    timer = undefined;
+    play.textContent = painted < count ? 'Continue sweep' : 'Play sweep';
+    play.disabled = still();
+    if (play.disabled) play.textContent = 'Sweep paused in still mode';
   }
 
-  function paint(ctx: CanvasRenderingContext2D, values: ArrayLike<number>) {
-    const pixels = ctx.createImageData(side, side);
-    for (let i = 0; i < values.length; i++) {
-      pixels.data.fill(values[i], i * 4, i * 4 + 3);
-      pixels.data[i * 4 + 3] = 255;
+  function inspect() {
+    const x = position % side;
+    const y = Math.floor(position / side);
+    cursor.style.left = `${100 * (x + 0.5) / side}%`;
+    cursor.style.top = `${100 * (y + 0.5) / side}%`;
+    cursor.style.width = cursor.style.height = `${300 / side}%`;
+    axes[0].value = String(x + 1);
+    axes[1].value = String(y + 1);
+    let sum = 0;
+    terms.forEach((term, i) => {
+      const col = clamp(x + i % 3 - 1, 0, side-1);
+      const row = clamp(y + Math.floor(i / 3) - 1, 0, side-1);
+      const pixel = grey[row * side + col];
+      sum += pixel * weights[i];
+      term.textContent = `${pixel} × ${preset.value === 'Blur' ? '⅑' : weights[i]}`;
+    });
+    find(root,'[data-sum]').textContent = `Sum ${Number(sum.toFixed(3))} → pixel ${result[position]}`;
+    find(root,'[data-mapping]').textContent = `Row ${y+1}, column ${x+1}. ${absolute() ? 'Take the absolute sum.' : 'Keep the signed sum.'} Round and limit to 0 through 255.`;
+  }
+
+  function absolute() {
+    return ['Edge','Horizontal','Vertical'].includes(preset.value);
+  }
+
+  function setRaster(image: ImageData, values: ArrayLike<number>) {
+    for (let i=0; i<count; i++) {
+      const offset = 4*i;
+      image.data.fill(values[i],offset,offset+3);
+      image.data[offset+3] = 255;
     }
-    ctx.putImageData(pixels, 0, 0);
-    return pixels.data;
   }
 
-  function grid(values: string[]) {
-    return [0, 3, 6].map(i => values.slice(i, i + 3).join('  ')).join('\n');
+  function filter() {
+    painted = count;
+    stop();
+    const divisor = preset.value === 'Blur' ? 9 : 1;
+    weights = inputs.map(input => input.valueAsNumber / divisor);
+    result = applyFilter(grey,side,side,weights,absolute() ? 'absolute' : 'signed');
+    setRaster(raster,result);
+    output!.putImageData(raster,0,0);
+    inspect();
   }
 
-  function render() {
-    const kind = preset.value;
-    const weights = presets[kind] ?? custom;
-    const absolute = kind === 'edge';
-    const filtered = applyFilter(gray, side, side, weights, absolute ? 'absolute' : 'signed');
-    const displayed = paint(result!, filtered);
-    const center = 48 * side + 48;
-    const patch = weights.map((_, i) => gray[center + (Math.floor(i / 3) - 1) * side + i % 3 - 1]);
-    const raw = patch.reduce((sum, p, i) => sum + p * weights[i], 0);
-    editor.hidden = kind !== 'custom';
-    get('[data-mapping]').textContent = absolute
-      ? 'Output shows the absolute response, limited to 255 and rounded to a gray pixel.'
-      : 'Output clips the signed response to 0 through 255 and rounds it to a gray pixel.';
-    get('[data-patch]').textContent = grid(patch.map(v => v.toFixed(2)));
-    get('[data-weights]').textContent = grid(weights.map(v => kind === 'blur' ? '1/9' : String(v)));
-    get('[data-math]').textContent = `Patch values rounded to two decimals. Raw weighted sum ${raw.toFixed(3)}. Displayed gray value ${displayed[center * 4]}.`;
+  function choosePreset() {
+    const values = presets[preset.value];
+    if (values) inputs.forEach((input,i) => { input.value = String(values[i]); });
+    else if (inputs.some(input => !Number.isFinite(input.valueAsNumber))) {
+      inputs.forEach((input,i) => { input.value = String(weights[i]); });
+    }
+    filter();
   }
 
-  async function load(choice: string, photo?: File) {
+  async function load(choice: string, upload?: File, reset = false) {
     const token = ++version;
-    revoke();
+    let bitmap: ImageBitmap | undefined;
+    stop();
     try {
-      if (photo && !['image/jpeg', 'image/png', 'image/webp'].includes(photo.type)) {
-        throw new Error('Choose a JPEG, PNG or WebP photo.');
-      }
-      const img = new Image();
-      const url = photo ? URL.createObjectURL(photo) : choice;
-      if (photo) objectUrl = url;
-      img.src = url;
-      await img.decode();
+      if (upload && !['image/jpeg','image/png','image/webp'].includes(upload.type)) throw new Error();
+      const image = upload ? (bitmap = await createImageBitmap(upload)) : await picture(choice);
       if (token !== version) return;
-      const extent = Math.min(img.naturalWidth, img.naturalHeight);
-      source!.clearRect(0, 0, side, side);
+      const width = image.width;
+      const height = image.height;
+      const extent = Math.min(width,height);
       source!.fillStyle = '#000';
-      source!.fillRect(0, 0, side, side);
-      source!.drawImage(img, (img.naturalWidth - extent) / 2, (img.naturalHeight - extent) / 2, extent, extent, 0, 0, side, side);
-      const pixels = source!.getImageData(0, 0, side, side);
-      gray = Float64Array.from({ length: side * side }, (_, i) =>
-        0.2126 * pixels.data[i * 4] + 0.7152 * pixels.data[i * 4 + 1] + 0.0722 * pixels.data[i * 4 + 2]);
-      original!.putImageData(pixels, 0, 0);
-      paint(grayCanvas!, gray);
-      render();
-      committed = choice;
-      sample.value = choice;
-      sourceName = sample.selectedOptions[0].text;
-      work.hidden = false;
-      get<HTMLElement>('[data-static]').hidden = true;
-      status.textContent = `${sourceName}. ${preset.selectedOptions[0].text} filter applied.`;
-    } catch (error) {
-      if (token !== version) return;
-      sample.value = committed;
-      const message = error instanceof Error && error.message.startsWith('Choose a JPEG')
-        ? error.message : 'This image could not be opened.';
-      status.textContent = `${message} The previous photo stays in view.`;
-    } finally {
+      source!.fillRect(0,0,side,side);
+      source!.drawImage(image,(width-extent)/2,(height-extent)/2,extent,extent,0,0,side,side);
+      const rgb = source!.getImageData(0,0,side,side).data;
+      for (let i=0; i<count; i++) grey[i] = 0.2126*rgb[4*i] + 0.7152*rgb[4*i+1] + 0.0722*rgb[4*i+2];
+      const greyImage = greyContext!.createImageData(side,side);
+      setRaster(greyImage,grey);
+      greyContext!.putImageData(greyImage,0,0);
+      sample.value = committed = choice;
+      if (reset) {
+        position = Math.floor(side/2)*(side+1);
+        preset.value = 'Edge';
+        choosePreset();
+      } else filter();
+      if (root.hasAttribute('data-ready')) announce(root, `${sample.selectedOptions[0].text}. Filter ready.`);
+      ready(root);
+    } catch {
       if (token === version) {
-        revoke();
-        file.value = '';
+        sample.value = committed;
+        announce(root,'Could not open the photo. Choose a JPEG, PNG or WebP image.');
       }
+    } finally {
+      bitmap?.close();
+      if (token === version) file.value = '';
     }
   }
 
-  sample.addEventListener('change', () => void load(sample.value));
-  file.addEventListener('change', () => {
-    const photo = file.files?.[0];
-    if (photo) void load('local', photo);
+  function point(event: PointerEvent) {
+    const box = surface.getBoundingClientRect();
+    const x = clamp(Math.floor(side*(event.clientX-box.left)/box.width),0,side-1);
+    const y = clamp(Math.floor(side*(event.clientY-box.top)/box.height),0,side-1);
+    stop();
+    position = y*side+x;
+    inspect();
+  }
+  surface.addEventListener('pointerdown',point);
+  surface.addEventListener('pointermove',event => {
+    if (event.pointerType === 'mouse' || event.buttons) point(event);
   });
-  preset.addEventListener('change', () => {
-    render();
-    status.textContent = `${preset.selectedOptions[0].text} filter applied to ${sourceName}.`;
+  surface.tabIndex = 0;
+  surface.setAttribute('role','group');
+  surface.setAttribute('aria-label','Pixel window. Move with the arrow keys.');
+  surface.addEventListener('keydown',event => {
+    const offsets: Record<string,[number,number]> = {ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
+    const offset = offsets[event.key];
+    if (!offset) return;
+    event.preventDefault();
+    stop();
+    position = side*clamp(Math.floor(position/side)+offset[1],0,side-1) + clamp(position%side+offset[0],0,side-1);
+    inspect();
+    announce(root,`Column ${position%side+1}, row ${Math.floor(position/side)+1}. ${find(root,'[data-sum]').textContent}`);
   });
-  get('[data-apply]').addEventListener('click', () => {
-    const invalid = inputs.find(input => !input.validity.valid || !Number.isFinite(input.valueAsNumber));
-    if (invalid) {
-      invalid.reportValidity();
-      status.textContent = 'Enter a finite number for each weight.';
+  axes.forEach(axis => axis.addEventListener('input',() => {
+    stop();
+    position = (axes[1].valueAsNumber-1)*side+axes[0].valueAsNumber-1;
+    inspect();
+  }));
+  axes.forEach(axis => axis.addEventListener('change',() => announce(root,find(root,'[data-sum]').textContent!)));
+  preset.addEventListener('change',choosePreset);
+  inputs.forEach(input => input.addEventListener('input',() => {
+    stop();
+    const bound = inputs.reduce((n,el) => n + 255*Math.abs(el.valueAsNumber),0);
+    if (!Number.isFinite(bound)) {
+      announce(root,'Enter nine finite weights within the numeric range.');
       return;
     }
-    const weights = inputs.map(input => input.valueAsNumber);
-    if (!Number.isFinite(weights.reduce((sum, w) => sum + 255 * Math.abs(w), 0))) {
-      status.textContent = 'These weights exceed the numeric range. Use smaller weights.';
-      return;
+    preset.value = 'Custom';
+    filter();
+  }));
+  play.addEventListener('click',() => {
+    if (timer !== undefined || still()) { stop(); return; }
+    if (painted === count) {
+      painted = 0;
+      output.clearRect(0,0,side,side);
     }
-    custom = weights;
-    render();
-    status.textContent = 'Applied the nine custom weights.';
+    play.textContent = 'Pause sweep';
+    timer = window.setInterval(() => {
+      if (still() || document.hidden) { stop(); return; }
+      const x = painted % side;
+      const y = Math.floor(painted/side);
+      const batch = Math.min(12,side-x,count-painted);
+      output.putImageData(raster,0,0,x,y,batch,1);
+      painted += batch;
+      position = painted-1;
+      inspect();
+      if (painted === count) { stop(); announce(root,'Sweep complete. All output pixels are visible.'); }
+    },24);
   });
-  get('[data-reset]').addEventListener('click', () => {
-    custom = [...identity];
-    inputs.forEach((input, i) => { input.value = String(custom[i]); });
-    preset.value = 'edge';
-    render();
-    void load(sample.options[0].value);
+  reduced.addEventListener('change',stop);
+  document.addEventListener('site:still',stop);
+  document.addEventListener('visibilitychange',() => { if (document.hidden) stop(); });
+  window.addEventListener('pagehide',stop);
+  if ('IntersectionObserver' in window) new IntersectionObserver(entries => {
+    if (!entries[0].isIntersecting) stop();
+  }).observe(root);
+  sample.addEventListener('change',() => void load(sample.value));
+  file.addEventListener('change',() => { if (file.files?.[0]) void load('local',file.files[0]); });
+  root.addEventListener('dragover',event => event.preventDefault());
+  root.addEventListener('drop',event => {
+    event.preventDefault();
+    const dropped = event.dataTransfer?.files[0];
+    if (dropped) void load('local',dropped);
   });
+  find(root,'[data-reset]').addEventListener('click',() => void load(sample.options[0].value,undefined,true));
   await load(sample.value);
 }
-
-const root = document.querySelector<HTMLElement>('#convolution');
-if (root) void mount(root);

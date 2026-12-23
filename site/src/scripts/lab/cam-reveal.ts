@@ -1,72 +1,65 @@
-export {};
+import { all, announce, find, picture, ready } from './shared';
 
-function mount(root: HTMLElement) {
-  const get = <T extends Element>(s: string) => root.querySelector<T>(s)!;
-  const cases = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-input]'));
-  const [original, overlay] = Array.from(root.querySelectorAll('svg image'));
-  const range = get<HTMLInputElement>('input[type=range]');
-  const line = get<SVGLineElement>('line');
-  const rect = get<SVGRectElement>('clipPath rect');
-  const caption = get<HTMLElement>('[data-caption-text]');
-  const status = get<HTMLElement>('[role=status]');
-  let selected = 0;
+export function camReveal(root: HTMLElement) {
+  const frames = all<HTMLButtonElement>(root,'[data-frame]');
+  const original = find<HTMLImageElement>(root,'[data-before]');
+  const overlay = find<HTMLImageElement>(root,'[data-after]');
+  const layer = find(root,'[data-layer]');
+  const divider = find(root,'.lab-divider');
+  const range = find<HTMLInputElement>(root,'.lab-wipe');
+  const box = find(root,'.lab-compare');
+  const reveal = find<HTMLButtonElement>(root,'[data-reveal]');
+  const caption = find(root,'[data-caption]');
   let version = 0;
+  let index = 0;
+  let open = false;
 
-  function reveal() {
-    rect.setAttribute('width', range.value);
-    line.setAttribute('x1', range.value);
-    line.setAttribute('x2', range.value);
-    line.setAttribute('visibility', ['0', '100'].includes(range.value) ? 'hidden' : 'visible');
-    get('[data-value]').textContent = `${range.value}%`;
-    range.setAttribute('aria-valuetext', `${range.value}% overlay`);
-    get('svg title').textContent = `Column ${selected + 1}. Saved overlay visible across ${range.value}% of the crop.`;
+  function width() {
+    box.style.setProperty('--cut',`${range.value}%`);
+    range.setAttribute('aria-valuetext',`${range.value}% saved overlay`);
   }
-  function announce() {
-    status.textContent = `${caption.textContent} Overlay width ${range.value}%.`;
+  function display() {
+    const frame = frames[index];
+    frames.forEach((f,i) => f.setAttribute('aria-pressed',String(i === index)));
+    find(root,'[data-answer]').textContent = frame.dataset.answer!;
+    layer.hidden = divider.hidden = range.hidden = find(root,'[data-help]').hidden = !open;
+    reveal.textContent = open ? 'Hide map' : 'Reveal map';
+    reveal.setAttribute('aria-expanded',String(open));
+    caption.textContent = open ? frame.dataset.observation! : `Column ${index+1}. Where would you look?`;
+    width();
   }
-  async function choose(index: number, reset = false) {
+  async function choose(i: number) {
     const token = ++version;
-    const button = cases[index];
-    const inputUrl = button.dataset.input!;
-    const overlayUrl = button.dataset.overlay!;
+    const src = find<HTMLImageElement>(frames[i],'img').src;
     try {
-      const decoded = await Promise.all([inputUrl, overlayUrl].map(async src => {
-        const img = new Image();
-        img.src = src;
-        await img.decode();
-        return img;
-      }));
+      await picture(src);
       if (token !== version) return;
-      if (decoded.some(img => img.width !== img.height || img.width !== decoded[0].width)) {
-        throw new Error('Crop size mismatch');
-      }
-      original.setAttribute('href', inputUrl);
-      overlay.setAttribute('href', overlayUrl);
-      selected = index;
-      cases.forEach((item, i) => item.setAttribute('aria-pressed', String(i === index)));
-      caption.textContent = button.dataset.caption!;
-      if (reset) range.value = '50';
-      reveal();
-      announce();
-    } catch {
-      if (token === version) status.textContent = 'This pair could not be displayed. The previous pair stays in view.';
+      index = i;
+      original.src = src;
+      original.alt = `${frames[i].dataset.actual} in column ${i+1} of the saved gallery.`;
+      open = false;
+      range.value = '50';
+      display();
+      announce(root,`Column ${i+1}. ${frames[i].dataset.answer} Where would you look?`);
+    } catch { if (token === version) announce(root,'Could not open this crop.'); }
+  }
+  frames.forEach((frame,i) => frame.addEventListener('click',() => void choose(i)));
+  reveal.addEventListener('click',async () => {
+    const token = ++version;
+    if (!open) {
+      const src = frames[index].dataset.overlay!;
+      try { await picture(src); }
+      catch { if (token === version) announce(root,'Could not open the saved map.'); return; }
+      if (token !== version) return;
+      overlay.src = src;
     }
-  }
-  cases.forEach((button, i) => button.addEventListener('click', () => void choose(i)));
-  range.addEventListener('input', reveal);
-  range.addEventListener('change', announce);
-  function endpoint(value: string) {
-    range.value = value;
-    reveal();
-    announce();
-  }
-  get('[data-original]').addEventListener('click', () => endpoint('0'));
-  get('[data-full]').addEventListener('click', () => endpoint('100'));
-  get('[data-reset]').addEventListener('click', () => void choose(0, true));
-  reveal();
-  get<HTMLElement>('[data-work]').hidden = false;
-  get<HTMLElement>('[data-cases]').hidden = false;
+    open = !open;
+    display();
+    announce(root,caption.textContent!);
+    if (open) range.focus();
+  });
+  range.addEventListener('input',width);
+  find(root,'[data-reset]').addEventListener('click',() => void choose(0));
+  display();
+  ready(root);
 }
-
-const root = document.querySelector<HTMLElement>('#grad-cam');
-if (root) mount(root);

@@ -9,6 +9,8 @@ public/licences/
 public/og.png
 public/apple-touch-icon.png
 
-# Site data modules are source files.
 !src/data/
 !src/data/*.ts
+!src/data/*.json
+!src/assets/scene/
+!src/assets/scene/**

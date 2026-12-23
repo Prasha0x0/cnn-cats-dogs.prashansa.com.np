@@ -1,33 +1,33 @@
-export {};
+import { all, announce, find, picture, ready } from './shared';
 
-function mount(root: HTMLElement) {
-  const buttons = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-panel]'));
-  const img = root.querySelector('img')!;
-  const summary = root.querySelector<HTMLElement>('[data-summary]:not(button)')!;
-  const status = root.querySelector<HTMLElement>('[role=status]')!;
+export function curveViewer(root: HTMLElement) {
+  const steps = all(root,'.lab-guide-step');
+  const plot = find<HTMLImageElement>(root,'[data-plot]');
   let version = 0;
-  async function show(button: HTMLButtonElement) {
-    const token = ++version;
-    const panel = new Image();
-    panel.src = button.dataset.src!;
-    try {
-      await panel.decode();
-      if (token !== version) return;
-      img.width = Number(button.dataset.width);
-      img.height = Number(button.dataset.height);
-      img.src = panel.src;
-      img.alt = button.dataset.summary!;
-      summary.textContent = img.alt;
-      buttons.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
-      status.textContent = `${button.dataset.panel} panel. ${img.alt}`;
-    } catch {
-      if (token === version) status.textContent = 'This chart panel could not be opened.';
-    }
+  function apply(index: number) {
+    const step = steps[index];
+    const copy = find(step,'p').textContent!;
+    plot.width = Number(step.dataset.w);
+    plot.height = Number(step.dataset.h);
+    plot.src = step.dataset.src!;
+    plot.alt = copy;
+    root.dataset.region = step.dataset.region;
+    steps.forEach((s,i) => {
+      find(s,'button').setAttribute('aria-pressed',String(i === index));
+      find(s,'p').hidden = i !== index;
+    });
   }
-  buttons.forEach(button => button.addEventListener('click', () => void show(button)));
-  root.querySelector('[data-reset]')!.addEventListener('click', () => void show(buttons[0]));
-  root.querySelector<HTMLElement>('[data-work]')!.hidden = false;
+  async function select(index: number) {
+    const token = ++version;
+    try {
+      await picture(steps[index].dataset.src!);
+      if (token !== version) return;
+      apply(index);
+      announce(root,`Step ${index+1}. ${plot.alt}`);
+    } catch { if (token === version) announce(root,'Could not open this plot panel.'); }
+  }
+  steps.forEach((s,i) => find(s,'button').addEventListener('click',() => void select(i)));
+  find(root,'[data-reset]').addEventListener('click',() => void select(0));
+  apply(0);
+  ready(root);
 }
-
-const root = document.querySelector<HTMLElement>('#curves');
-if (root) mount(root);
