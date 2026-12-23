@@ -67,6 +67,16 @@ uv run --with-requirements requirements.txt python cnn_cats_dogs.py --data data/
 
 The first run downloads the ImageNet weights. Use a fresh output directory for each run. At the end, open `metrics.json` and `grad_cam.png` there. To use all photos, set `--max-per-class 0`. Use a GPU and allow memory for all decoded images.
 
+## Read a photo with your local model
+
+Train ResNet18 with `cnn_cats_dogs.py` using the `Cat/` and `Dog/` folders. Keep `resnet18.pt` and `metrics.json` together in the training output directory. From the repository root, run:
+
+```sh
+uv run --with-requirements requirements-app.txt streamlit run app.py
+```
+
+Open the local address and enter your training output directory, for example `runs/published-settings`. Choose a JPEG, PNG or WebP photo, then select **Read photo**. The app shows the centre crop and both model probabilities. Select **Show the Grad-CAM overlay** before reading the photo to see which regions support the predicted class. A high probability can accompany a wrong answer. The public showcase uses saved results.
+
 ## How it works
 
 1. Shuffle file paths with seed 42, cap each class, decode the photos and skip unreadable files. Shuffle the pooled photos and split by file.
@@ -89,6 +99,7 @@ The first run downloads the ImageNet weights. Use a fresh output directory for e
 | --- | --- |
 | `cnn_cats_dogs.ipynb` | Colab setup, training cells and inline figures |
 | `cnn_cats_dogs.py` | The same pipeline in Python cells and a command-line entry point |
+| `app.py` | Local Streamlit app that reads one photo with your trained ResNet18 |
 | `outputs/` | Five published figures and the metrics file |
 | `requirements.txt` | Python dependencies for local training |
 | `site/` | Source for the showcase, talk, paper and lab |
