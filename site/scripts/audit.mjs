@@ -99,10 +99,15 @@ async function checkTalk(page) {
   await page.waitForURL(url => url.hash === '#' + ids[7]);
   await page.goBack();
   await page.locator(`#${ids[0]}`).waitFor();
-  const notes = page.getByRole('button', { name: /notes/i }).first();
-  await notes.click();
+  // Phones keep the notes behind the More button. Focus must return to the button that opened the panel.
+  const more = page.getByRole('button', { name: 'More', exact: true });
+  const phone = await more.isVisible();
+  const opener = phone ? more : page.getByRole('button', { name: 'Notes', exact: true });
+  await opener.click();
+  if (phone) await page.getByRole('button', { name: 'Speaker notes' }).click();
+  await page.locator('[data-panel="notes"]').waitFor();
   await page.keyboard.press('Escape');
-  assert.ok(await notes.evaluate(el => el === document.activeElement));
+  assert.ok(await opener.evaluate(el => el === document.activeElement), 'Focus did not return to the opener');
 }
 
 async function checkUpload(page) {

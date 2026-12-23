@@ -82,3 +82,5 @@
   .talk-ready .talk-buttons [data-position] { font-size: .9rem; }
   .talk-ready .talk-toolbar .phone-more { display: inline-grid; }
 }
+/* The model saw 96 x 96 pixels. Show them as pixels when the crop is enlarged. */
+.talk .cover-object img { image-rendering: pixelated; }
