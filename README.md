@@ -72,7 +72,7 @@ In the first Grad-CAM crop, the folder label is Dog. ResNet18 predicted Cat with
 
 | Page | What you can do |
 | --- | --- |
-| [Home](https://cnn-cats-dogs.prashansa.com.np/) | Follow the dog from the point drawing to a test crop. Inspect example feature maps, compare the test counts and see the Grad-CAM result. |
+| [Home](https://cnn-cats-dogs.prashansa.com.np/) | Watch a 26 second film of 9,216 points, drawn live in the browser. Then follow the dog from the point drawing to a test crop. Inspect example feature maps, compare the test counts and see the Grad-CAM result. |
 | [Lab](https://cnn-cats-dogs.prashansa.com.np/lab/) | Move a filter across a photo, follow the layer shapes, change a training view, explore test counts, reveal saved overlays and read the learning curves. |
 | [Talk](https://cnn-cats-dogs.prashansa.com.np/talk/) | Step through the experiment in 16 slides, open the notes or download the talk PDF. |
 | [Paper](https://cnn-cats-dogs.prashansa.com.np/paper/) | Check the method, stage tables, accuracy calculations and repeat instructions. A PDF reader edition is available. |
