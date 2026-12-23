@@ -1,0 +1,34 @@
+---
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import { links } from '../data/run';
+import '../styles/base.css';
+import displayFont from '@fontsource-variable/newsreader/files/newsreader-latin-wght-normal.woff2?url';
+import deckFont from '@fontsource/arimo/files/arimo-latin-700-normal.woff2?url';
+interface Props { title: string; description: string; route: string; noindex?: boolean }
+const { title, description, route, noindex = false } = Astro.props;
+const url = new URL(route, links.site).href;
+const paper = route === '/paper/';
+const schema = { '@context':'https://schema.org','@type':paper ? 'ScholarlyArticle' : 'CreativeWork',
+  name:title, description, url, author:{'@type':'Person', name:'Prashansa Tuladhar', url:links.author},
+  sameAs:links.repo, ...(paper && { isBasedOn:links.snapshot }) };
+const font = paper || route === '/talk/' ? deckFont : displayFont;
+const imageAlt = 'Cats and dogs. Scratch CNN and ResNet18 got 451 and 566 right out of 600.';
+---
+<!doctype html><html lang="en"><head>
+  <meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="theme-color" content="#FAFAF6"/>
+  <script is:inline src="/theme-init.js"></script>
+  <title>{route === '/' ? title : title + ' | Cats and dogs'}</title><meta name="description" content={description}/>
+  {noindex ? <meta name="robots" content="noindex"/> : <link rel="canonical" href={url}/>}
+  <meta property="og:title" content={title}/><meta property="og:description" content={description}/>
+  <meta property="og:url" content={url}/><meta property="og:type" content={paper ? 'article' : 'website'}/>
+  <meta property="og:image" content={links.site + '/og.png'}/><meta property="og:image:width" content="1200"/><meta property="og:image:height" content="630"/>
+  <meta property="og:image:alt" content={imageAlt}/><meta name="twitter:card" content="summary_large_image"/>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg"/><link rel="apple-touch-icon" href="/apple-touch-icon.png"/>
+  <link rel="preload" href={font} as="font" type="font/woff2" crossorigin="anonymous"/>
+  {!noindex && <script is:inline type="application/ld+json" set:html={JSON.stringify(schema).replaceAll('<','\\u003c')}/>}
+</head><body>
+  <a class="skip" href="#main">Skip to content</a><Header route={route}/>
+  <main tabindex="-1" id="main"><slot/></main><Footer/>
+</body></html>

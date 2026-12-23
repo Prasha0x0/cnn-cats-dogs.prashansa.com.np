@@ -1,0 +1,40 @@
+---
+import { slides } from "../../data/slides";
+---
+<div class="talk-toolbar" aria-label="Presentation controls" role="group">
+  <div class="talk-position">
+    <span data-position>Slide 1 of {slides.length}</span>
+    <progress aria-label="Slide progress" value="1" max={slides.length}>1 of {slides.length}</progress>
+  </div>
+  <div class="talk-buttons" data-js-controls hidden>
+    <button type="button" data-action="prev" aria-label="Previous slide">← Previous</button>
+    <button type="button" data-action="next" aria-label="Next slide">Next →</button>
+    <button type="button" data-action="notes" aria-controls="talk-panel" aria-haspopup="dialog">Notes</button>
+    <button type="button" data-action="overview" aria-controls="talk-panel" aria-haspopup="dialog">Overview</button>
+    <button type="button" data-action="full" aria-pressed="false">Full screen</button>
+    <button type="button" data-action="print">Print</button>
+    <button type="button" data-action="help" aria-controls="talk-panel" aria-haspopup="dialog" aria-label="Shortcut help">?</button>
+  </div>
+</div>
+<p class="talk-sr" role="status" aria-live="polite" aria-atomic="true" data-live></p>
+<dialog id="talk-panel" class="talk-dialog" aria-labelledby="talk-panel-title">
+  <div class="dialog-head">
+    <h2 id="talk-panel-title"></h2><button type="button" data-close autofocus>Close</button>
+  </div>
+  <div data-panel="notes"></div>
+  <nav data-panel="overview" aria-label="Slide overview" hidden>
+    <ol class="overview-grid">
+      {slides.map((slide, index) => <li><a href={`/talk/#slide-${index + 1}`} data-jump={index}><span>{index + 1}</span>{slide.title}</a></li>)}
+    </ol>
+  </nav>
+  <dl data-panel="help" class="shortcut-list" hidden>
+    <dt>Next slide</dt><dd>Right, Down, Page Down or Space</dd>
+    <dt>Previous slide</dt><dd>Left, Up, Page Up or Shift + Space</dd>
+    <dt>First or last slide</dt><dd>Home or End</dd>
+    <dt>Full screen</dt><dd>F</dd>
+    <dt>Speaker notes</dt><dd>N</dd>
+    <dt>Slide overview</dt><dd>O</dd>
+    <dt>Shortcut help</dt><dd>?</dd>
+    <dt>Close panel</dt><dd>Escape</dd>
+  </dl>
+</dialog>

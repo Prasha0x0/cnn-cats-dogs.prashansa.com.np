@@ -1,0 +1,52 @@
+@media print {
+  @page { size: 13.333333in 7.5in; margin: 0; }
+
+  html:has(.talk), body:has(.talk) {
+    width: 13.333333in;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: white;
+    color-scheme: light;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  body:has(.talk) :is(header, footer, nav, dialog, .static-tools, .talk-toolbar, .talk-sr, .skip-link):not(.slide-heading, .slide-foot) {
+    display: none !important;
+  }
+  body:has(.talk) :is(main, .talk, .talk-stack),
+  body:has(.talk) :has(> main), body:has(.talk) main :has(.talk) {
+    display: block !important;
+    position: static !important;
+    max-width: none !important;
+    max-height: none !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    overflow: visible !important;
+    box-shadow: none !important;
+  }
+  body:has(.talk) .talk-slide,
+  body:has(.talk) .talk .talk-slide[hidden] {
+    display: block !important;
+    width: 13.333333in;
+    height: 7.5in;
+    margin: 0;
+    padding: 0;
+    break-inside: avoid;
+    break-after: page;
+  }
+  body:has(.talk) .talk-slide:last-child { break-after: auto; }
+  .talk .talk-frame {
+    position: relative;
+    width: 13.333333in;
+    height: 7.5in;
+    margin: 0;
+    outline: none;
+  }
+  .talk .talk-canvas { position: absolute; inset: 0; }
+  .talk .slide-foot, .talk .slide-heading { display: block !important; }
+  .talk a::after { content: none !important; }
+  .talk * { animation: none !important; transition: none !important; }
+  .talk-dialog::backdrop { display: none; }
+}

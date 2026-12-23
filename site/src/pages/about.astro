@@ -1,0 +1,31 @@
+---
+import Base from '../layouts/Base.astro';
+import Figure from '../components/Figure.astro';
+import ModelBars from '../components/ModelBars.astro';
+import { links, run, figureMeta } from '../data/run';
+---
+<Base title="About this project" route="/about/" description="Inspect the code, test counts and five saved figures from Prashansa Tuladhar’s cats and dogs experiment.">
+  <div class="about-wrap">
+    <header class="about-hero">
+      <div><p class="byline"><img src="/favicon.svg" width="28" height="28" alt=""/> A project by <a href={links.author}>Prashansa Tuladhar</a></p>
+        <h1>About this project</h1>
+        <p class="intro">Can a model tell a cat from a dog? Two models learned from the same photos. This site shows how they learned and where they went wrong.</p>
+        <a class="action" href={links.snapshot}>Inspect the source <svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 13 12 4M4 4h8v8"/></svg></a>
+      </div>
+      <aside class="run-card" aria-label="Test result"><ModelBars unit="count"/></aside>
+    </header>
+    <article class="source-sheet" id="sources">
+      <header><h2>Sources and licences</h2><p>The figures and counts come from one saved run. Read the code and check the evidence at revision <a href={links.snapshot}><code>{run.revision.slice(0,7)}</code></a>.</p></header>
+      <section><h3>The experiment</h3>
+        <p>The <a href={links.script}>training script</a> holds the decoded photos in memory. It uses seed {run.seed} to split {run.imagesUsed.toLocaleString('en-US')} photos by file. It trains a scratch CNN and adjusts a ResNet18 model that first learned from ImageNet.</p>
+        <p>The script saves weights when validation accuracy improves. It reloads each saved model for the test. The <a href={links.metrics}>metrics file</a> gives the split sizes and rounded test results. The archive has no weights, hardware log or resume state. Run time depends on the machine.</p>
+      </section>
+      <section><h3>The five figures</h3><p>Open the original PNG files below. The site also uses smaller copies and crops from these figures. The Lab applies example filters in your browser. The site does not run either trained model.</p>
+        <Figure id={5} variant="full"/>
+        <ol class="source-list">{Object.values(figureMeta).map(f => <li><a href={f.original}><span class="fig-no">Fig. {f.id}</span><strong>{f.title}</strong><span class="file-tag">PNG <svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 13 12 4M4 4h8v8"/></svg></span></a></li>)}</ol>
+      </section>
+      <section class="rights"><h3>Code and photos</h3><p>The <a href={links.licence}>BSD Zero Clause licence</a> covers the code. <a href={links.dataset}>Photos from Microsoft Cats and Dogs, via Kaggle</a>, appear in Figs. 1, 4 and 5. The dataset has separate terms. Check the source before you reuse a photo.</p></section>
+      <section><h3>Type and contact</h3><p>The site serves its fonts locally. Read the notices for <a href="/licences/newsreader.txt">Newsreader</a>, <a href="/licences/manrope.txt">Manrope</a>, <a href="/licences/arimo.txt">Arimo</a> and <a href="/licences/courier-prime.txt">Courier Prime</a>.</p><p><a href="/talk/">Read the talk slides</a>.</p><p>Find Prashansa’s work and contact details on <a href={links.author}>her portfolio</a>.</p></section>
+    </article>
+  </div>
+</Base>

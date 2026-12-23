@@ -1,0 +1,11 @@
+---
+import { links } from '../data/run';
+---
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div><a class="brand" href="/"><img src="/favicon.svg" width="38" height="38" alt=""/>Cats and dogs</a>
+    <p>A PyTorch project by <a href={links.author}>Prashansa Tuladhar</a>.</p></div>
+    <nav aria-label="Project resources"><a href={links.repo}>Code on GitHub</a><a href={links.colab}>Notebook on Colab</a><a href="/about/#sources">Sources and licences</a></nav>
+    <small><a href={links.licence}>BSD Zero Clause</a> covers the code. <a href={links.dataset}>Photos from Microsoft Cats and Dogs, via Kaggle</a>. The photos have separate terms.</small>
+  </div>
+</footer>

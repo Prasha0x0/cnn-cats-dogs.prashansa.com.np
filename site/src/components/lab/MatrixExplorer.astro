@@ -1,0 +1,36 @@
+---
+import { models } from '../../data/run';
+import MatrixTable from '../MatrixTable.astro';
+const labels = ['Cat', 'Dog'];
+const names = ['Scratch CNN', 'ResNet18'];
+---
+<section class="lab-card" id="matrix" aria-labelledby="matrix-title">
+  <h2 id="matrix-title">Read the counts</h2>
+  <p class="lab-lead">Pick a cell. Read across a row to follow the photos with the same folder label. Read down a column to find all predictions of one class.</p>
+  <div data-static><MatrixTable model="scratch" /><MatrixTable model="resnet" /></div>
+  <div data-work hidden>
+    <div class="lab-controls">
+      <label>Model <select>{models.map((model, i) => <option value={i} data-counts={JSON.stringify(model.matrix)}>{names[i]}</option>)}</select></label>
+      <button type="button" data-reset>Reset counts</button>
+    </div>
+    <div class="lab-matrix">
+      <table class="lab-counts">
+        <caption></caption>
+        <thead><tr><th scope="col">Actual class</th>{labels.map(label => <th scope="col">Predicted {label}</th>)}</tr></thead>
+        <tbody>{labels.map((actual, row) => <tr><th scope="row">{actual}</th>{labels.map((predicted, col) => <td>
+          <button type="button" data-row={row} data-col={col} aria-label={`${actual} predicted as ${predicted}`}></button>
+        </td>)}</tr>)}</tbody>
+      </table>
+      <p class="lab-inspect" data-reading></p>
+    </div>
+    <table class="lab-ratios">
+      <caption>Per-class results (percentages rounded to one decimal)</caption>
+      <thead><tr><th scope="col">Class</th><th scope="col">Precision</th><th scope="col">Recall</th></tr></thead>
+      <tbody>{labels.map(label => <tr><th scope="row">{label}</th><td></td><td></td></tr>)}</tbody>
+    </table>
+  </div>
+  <p class="lab-credit">Fig. 3. Both models saw the same 600 test photos. The original panels scale their blues separately. <a href="/originals/confusion_matrices.png">Open original figure</a>.</p>
+  <p class="lab-note"><strong>For ML students.</strong> Precision divides correct predictions of a class by its column total. Recall divides the same count by its row total. These counts cover one split, one seed. They do not identify which photos both models got right.</p>
+  <p role="status" class="lab-status"></p>
+</section>
+<script src="../../scripts/lab/matrix-explorer.ts"></script>

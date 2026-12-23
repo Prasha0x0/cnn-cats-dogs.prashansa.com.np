@@ -1,0 +1,11 @@
+---
+import { classes, models, type ModelId } from '../data/run';
+interface Props { model: ModelId }
+const data = models.find(m => m.id === Astro.props.model)!;
+---
+<table class:list={['matrix-table',data.id]}>
+  <caption>{data.name} test counts</caption>
+  <thead><tr><th scope="col">Actual class</th>{classes.map(label => <th scope="col">Predicted {label}</th>)}<th scope="col">Total</th></tr></thead>
+  <tbody>{data.matrix.map((row,i) => <tr><th scope="row">{classes[i]}</th>{row.map(n => <td>{n}</td>)}<td>{data.actual[i]}</td></tr>)}</tbody>
+  <tfoot><tr><th scope="row">Total</th>{data.predicted.map(n => <td>{n}</td>)}<td>{data.total}</td></tr></tfoot>
+</table>

@@ -1,0 +1,51 @@
+---
+import { slides, type TalkSlide } from "../../data/slides";
+
+interface Props {
+  slide: TalkSlide;
+  kind?: "cover" | "close";
+  photo?: 1 | 4 | 5;
+}
+const { slide, kind, photo } = Astro.props;
+const index = slides.findIndex(item => item.id === slide.id);
+const number = index + 1;
+const prev = slides[index - 1];
+const next = slides[index + 1];
+const headingId = `title-${slide.id}`;
+const dataset = "https://www.kaggle.com/datasets/shaunthesheep/microsoft-catsvsdogs-dataset";
+---
+<section id={`slide-${number}`} class="talk-slide" data-slide={slide.id} aria-labelledby={headingId}>
+  <div id={`s-${slide.id}`} class:list={["talk-frame", kind && `frame-${kind}`]}>
+    <div class="talk-canvas">
+      <header class="slide-heading">
+        {kind === "cover" && <p class="talk-label">Cats and dogs · Tech talk</p>}
+        <h2 id={headingId} tabindex="-1" data-heading>{slide.title}</h2>
+      </header>
+      <div class="slide-evidence"><slot /></div>
+      <footer class="slide-foot">
+        <div class="slide-conditions">
+          <slot name="condition" />
+          {photo && <p>Fig. {photo} · <a href={dataset}>Photos from Microsoft Cats and Dogs, via Kaggle</a></p>}
+        </div>
+        <div class="slide-folio">
+          <span>Cats and dogs <span aria-hidden="true"> / </span> <a href={slide.paper}>Paper: {slide.section}</a></span>
+          <span aria-label={`Page ${number}`}>{number}</span>
+        </div>
+      </footer>
+    </div>
+  </div>
+  <div class="static-tools">
+    <details>
+      <summary>Speaker notes for slide {number}</summary>
+      <div data-note>
+        {slide.notes.map(paragraph => <p>{paragraph}</p>)}
+        {photo && <p>Fig. {photo}. <a href={dataset}>Photos from Microsoft Cats and Dogs, via Kaggle</a>.</p>}
+        <p><a href={slide.story}>Story: {slide.storyLabel}</a></p>
+      </div>
+    </details>
+    <nav aria-label={`Navigation for slide ${number}`}>
+      {prev && <a href={`#s-${prev.id}`}>Previous slide</a>}
+      {next && <a href={`#s-${next.id}`}>Next slide</a>}
+    </nav>
+  </div>
+</section>

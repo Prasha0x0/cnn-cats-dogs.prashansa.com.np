@@ -1,0 +1,305 @@
+.talk {
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  margin-inline: auto;
+  font-family: var(--font, Arial, sans-serif);
+  color: var(--ink);
+}
+.talk *, .talk *::before, .talk *::after { box-sizing: border-box; }
+.talk [hidden], .talk dialog:not([open]) { display: none !important; }
+.talk :focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px var(--paper);
+}
+.talk-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.talk-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .4rem .9rem;
+  min-height: 3.75rem;
+  max-width: 80rem;
+  margin: auto;
+  padding: .5rem 1rem;
+  font-size: .875rem;
+}
+.talk-buttons { display: flex; flex-wrap: wrap; gap: .25rem; }
+.talk-toolbar button, .talk-dialog button {
+  min-height: 44px;
+  min-width: 44px;
+  padding: .4rem .65rem;
+  border: 1px solid var(--muted);
+  border-radius: .38rem;
+  color: var(--ink);
+  background: var(--card);
+  font: inherit;
+  cursor: pointer;
+}
+.talk-toolbar button:disabled { opacity: .55; cursor: default; }
+.talk-toolbar [data-action="next"]:enabled {
+  color: var(--on-button);
+  background: var(--button);
+  border-color: var(--button);
+}
+.talk-position { min-width: 7rem; font-variant-numeric: tabular-nums; }
+.talk:not(.talk-ready) .talk-position { visibility: hidden; }
+.talk-position progress {
+  display: block;
+  width: 100%;
+  height: .45rem;
+  margin-top: .3rem;
+  accent-color: var(--resnet-text);
+}
+.pdf-link { display: inline-flex; align-items: center; min-height: 44px; }
+.talk-stack { margin-inline: auto; padding: .3rem .75rem .75rem; }
+.talk-frame, .talk-slide { scroll-margin-top: 5rem; }
+.slide-heading [data-heading] { width: fit-content; }
+.talk-slide { margin: 0 auto 2rem; padding: 0; }
+.talk-ready .talk-slide { margin-bottom: 0; }
+.talk-ready .static-tools { display: none; }
+
+/* CSS reserves the frame before images load. Container units scale the canvas
+   from its actual width. No script writes style attributes or stylesheet rules. */
+.talk-frame {
+  container-type: inline-size;
+  position: relative;
+  width: min(100%, 80rem, calc((100svh - 10rem) * 16 / 9));
+  aspect-ratio: 16 / 9;
+  margin-inline: auto;
+  background: var(--card);
+  color: var(--body);
+  outline: 1px solid var(--border);
+}
+.talk-frame:is(.frame-cover, .frame-close) {
+  --link: var(--cover-link, #ffce80);
+  --ink: var(--on-cover, #fafbfc);
+  --body: var(--on-cover, #fafbfc);
+  --muted: #d0d8de;
+  background: var(--cover, #1f2a33);
+}
+.talk-canvas {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 1.6cqw;
+  padding: 4.14cqw 4.53cqw 2.1cqw;
+  font: 400 1.55cqw/1.35 var(--font, Arial, sans-serif);
+  font-variant-numeric: tabular-nums;
+}
+.talk-canvas :is(h1, h2, h3, p, pre, ol, figure, figcaption) { margin: 0; }
+.talk-canvas :is(h1, h2, h3, .talk-value, .talk-disc) {
+  font-family: var(--deck, Arial, sans-serif);
+  font-weight: 700;
+  line-height: 1.12;
+  color: var(--ink);
+}
+.talk-canvas :is(h1, h2) { font-size: 3.125cqw; letter-spacing: -.025em; }
+.talk-canvas h3 { font-size: 2cqw; letter-spacing: -.018em; }
+.talk-canvas .talk-lead { font-size: 2cqw; }
+.talk-canvas a { color: var(--link); text-decoration: underline; text-underline-offset: .14em; }
+.talk-canvas .talk-label {
+  font-size: 1.26cqw;
+  font-weight: 700;
+  color: var(--muted);
+  letter-spacing: .045em;
+}
+.slide-heading, .slide-foot { position: static; background: transparent; border: 0; padding: 0; margin: 0; }
+.slide-evidence { display: flex; flex-direction: column; justify-content: center; gap: 1.65cqw; min-height: 0; }
+.slide-foot { font-size: 1.08cqw; color: var(--muted); line-height: 1.35; }
+.slide-conditions:not(:empty) { padding-bottom: .65cqw; }
+.slide-folio {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1em;
+  border-top: 1px solid currentColor;
+  padding-top: .7cqw;
+}
+.slide-folio > span:last-child { color: var(--ink); font-weight: 700; }
+.slide-folio > span > span { margin: 0 .4em; }
+.talk-grid, .photo-pair, .talk-flow, .next-steps { display: grid; gap: 2cqw; align-items: stretch; }
+.talk-grid > *, .photo-pair > *, .talk-flow > * { min-width: 0; }
+.two, .photo-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.three, .next-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.four, .talk-flow { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.guided { grid-template-columns: 1.25fr 1fr; align-items: center; }
+.plot-layout, .code-layout { grid-template-columns: 1.9fr 1fr; align-items: center; }
+.talk-card, .talk-flow li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1cqw;
+  padding: 2cqw;
+  border-radius: 1cqw;
+  background: var(--panel);
+}
+.talk-canvas .inspect, .talk-band { background: var(--cream); }
+.talk-canvas .talk-value { display: block; color: var(--resnet-text); font-size: 4.65cqw; line-height: 1; }
+.talk-value span { font-size: .48em; }
+.talk-card.scratch { border-top: .5cqw solid var(--scratch); }
+.talk-card.transfer { border-top: .5cqw solid var(--resnet); }
+.verdict .talk-card { min-height: 21cqw; padding-top: 2.7cqw; }
+.verdict .talk-value { margin-bottom: 1.25cqw; }
+.verdict .scratch .talk-value { color: var(--scratch-text); }
+.talk-line { font-size: 1.7cqw; line-height: 1.4; }
+.talk-band { padding: 1.2cqw 1.6cqw; border-left: .38cqw solid var(--resnet); }
+.talk-canvas .talk-small { font-size: 1.32cqw; color: var(--muted); }
+.talk-canvas .talk-disc {
+  display: inline-grid;
+  place-items: center;
+  width: 4.1cqw;
+  height: 4.1cqw;
+  border-radius: 50%;
+  background: #e39b2f;
+  color: #1f2a33;
+  font-size: 2cqw;
+}
+.talk-canvas .talk-list { padding-left: 1.55em; }
+.talk-list li { padding: .55em 0 .55em .35em; }
+.talk-list li::marker { font-weight: 700; color: var(--resnet-text); }
+.talk-list + .talk-band { margin-top: 1.4cqw; }
+.talk-flow, .next-steps { list-style: none; padding: 0; }
+.talk-flow li { position: relative; min-height: 22cqw; }
+.talk-flow li:not(:last-child)::after {
+  content: "→";
+  position: absolute;
+  right: -1.78cqw;
+  top: 45%;
+  font-size: 1.8cqw;
+  color: var(--scratch-text);
+}
+.talk-canvas code { font-family: var(--mono, "Courier New", monospace); font-size: .95em; }
+.talk-flow code { margin-top: auto; }
+.dark-card, .code-card {
+  --ink: #fafbfc;
+  --muted: #d0d8de;
+  --link: #ffce80;
+  color: #fafbfc;
+  background: #2b3843;
+}
+.talk-canvas .dark-card .talk-value { color: #ffce80; }
+.shortcut { width: 100%; display: flex; align-items: center; gap: .55cqw; margin-top: 1cqw; font-size: 1.3cqw; }
+.shortcut > div { display: grid; flex: 1; gap: .6cqw; }
+.shortcut b { padding: .5em; border: 1px solid #a9b6c2; border-radius: .35cqw; text-align: center; }
+.shortcut b:last-child { border-style: dashed; color: #ffce80; }
+.shortcut > span:first-child::after, .shortcut > span:last-child::before { content: " → "; }
+.code-card { padding: 2cqw; border-radius: .65cqw; }
+.code-card .talk-label { color: #ffce80; }
+.code-card pre { margin: 1.45cqw 0; padding: 0; color: inherit; background: transparent; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 1.42cqw; line-height: 1.5; }
+.code-card a { font-size: 1.25cqw; }
+.talk-card hr { border: 0; border-top: 1px solid var(--muted); width: 100%; margin: .25cqw 0; }
+.line-key { display: inline-block; width: 2cqw; border-top: .22cqw solid var(--ink); vertical-align: middle; margin-right: .65cqw; }
+.line-key.dashed { border-top-style: dashed; }
+.talk-canvas .evidence-figure { padding: 0; max-width: 100%; color: #303a40; background: white; border-radius: .35cqw; }
+.talk-canvas figure :is(img, picture) { display: block; width: 100%; height: auto; object-fit: contain; }
+.talk-canvas .evidence-figure figcaption { padding: .55cqw .55cqw .35cqw; color: #455462; font-size: 1.08cqw; line-height: 1.28; }
+.talk-canvas .evidence-figure a { color: #1d6169; }
+.specimen { width: min(100%, 25cqw); margin: auto; }
+.training-inset { display: flex; align-items: center; gap: 2cqw; }
+.training-inset figure { flex: 0 0 11cqw; }
+.training-inset img { max-height: 7cqw; }
+.split-cards .talk-card { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: .65cqw 1cqw; }
+.split-cards .talk-card :is(.talk-value, p) { grid-column: 1 / -1; }
+.photo-pair { gap: 1.15cqw; align-items: start; }
+.case-grid > div { border-top: .28cqw solid var(--scratch); padding-top: .9cqw; }
+.case-grid h3 { margin: .4cqw 0 1.1cqw; }
+.score-chart { display: grid; gap: 1.2cqw; }
+.matrix-pair h3 { padding-bottom: .75cqw; }
+.matrix-pair table { width: 100%; min-width: 0; border-collapse: collapse; color: var(--ink); font-size: 1.45cqw; }
+.matrix-pair table :is(th, td) { padding: .68cqw; }
+.matrix-pair table thead th { background: #1f2a33; color: white; }
+.matrix-pair tbody tr:last-child > * { box-shadow: inset 0 -2px #805006; }
+.matrix-pair tbody tr:last-child > * { background: var(--cream); color: var(--ink); }
+.marked { text-decoration: underline; text-decoration-color: #805006; text-underline-offset: .18em; }
+.frame-cover .talk-canvas { padding: 4.3cqw 5.9cqw 2.1cqw; grid-template-rows: auto 1fr auto; gap: 1.4cqw; }
+.frame-cover .slide-heading { width: 59%; margin-top: 5.4cqw; }
+.frame-cover .slide-heading .talk-label { color: #ffce80; margin-bottom: 1.6cqw; }
+.frame-cover h2 { font-size: 4.38cqw; line-height: 1.08; }
+.frame-cover .slide-evidence { justify-content: start; }
+.cover-copy { width: 59%; }
+.cover-copy p + p { margin-top: .8cqw; }
+.cover-copy .cover-author { margin-top: 2cqw; color: #d0d8de; }
+.cover-links { display: flex; gap: 2cqw; margin-top: 1.6cqw; }
+.cover-object { position: absolute; right: 5.9cqw; top: 11.4cqw; width: 25cqw; padding: 1.15cqw; background: #39464e; }
+.cover-object > strong { display: flex; justify-content: space-between; padding-top: .65cqw; }
+.cover-object > strong span { color: #ffce80; }
+.next-steps { position: relative; gap: 3cqw; }
+.next-steps::before { content: ""; position: absolute; left: 2cqw; right: 28%; top: 2cqw; border-top: 1px dashed #bbc5cd; }
+.next-steps li { position: relative; display: grid; align-content: start; gap: 1.25cqw; }
+.next-steps a { align-self: end; }
+.talk-canvas .closing-link { display: flex; justify-content: space-between; padding: 1.45cqw 2cqw; background: #2b3843; font-weight: 700; }
+.static-tools { max-width: 60rem; margin: 1rem auto; }
+.static-tools summary { cursor: pointer; font-weight: 700; }
+.static-tools nav { display: flex; gap: 1rem; margin-block: 1rem; }
+
+.talk-dialog {
+  width: min(50rem, calc(100% - 2rem));
+  max-height: 85svh;
+  overflow: auto;
+  padding: clamp(1rem, 4vw, 2rem);
+  border: 1px solid var(--muted);
+  border-radius: .75rem;
+  background: var(--card);
+  color: var(--ink);
+}
+.talk-dialog::backdrop { background: rgb(15 22 28 / .7); }
+.dialog-head { display: flex; justify-content: space-between; gap: 1rem; align-items: flex-start; }
+.dialog-head h2 { margin: 0; font: 700 1.5rem/1.2 var(--deck, Arial, sans-serif); }
+.overview-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); padding: 0; gap: .5rem; list-style: none; }
+.overview-grid a { display: flex; gap: .75rem; align-items: baseline; min-height: 44px; height: 100%; padding: .7rem; background: var(--panel); }
+.overview-grid a[aria-current] { background: var(--cream); outline: 2px solid var(--resnet-text); }
+.overview-grid span { font-weight: bold; min-width: 1.3em; }
+.shortcut-list { display: grid; grid-template-columns: 1fr 1.4fr; gap: .6rem; }
+.shortcut-list dt { font-weight: 700; }
+.shortcut-list dd { margin: 0; }
+.talk:fullscreen { overflow: auto; background: var(--paper); }
+.talk:fullscreen .talk-frame { width: min(100%, calc((100svh - 5.5rem) * 16 / 9)); }
+
+@media screen and (max-width: 699px) and (orientation: portrait), screen and (max-height: 480px) {
+  .talk-stack { padding: .3rem .5rem 1rem; }
+  .talk-frame, .talk-slide { scroll-margin-top: 9rem; }
+  .talk-frame, .talk:fullscreen .talk-frame { width: 100%; aspect-ratio: auto; }
+  .talk-frame .talk-canvas { position: relative; display: grid; gap: 1.25rem; padding: 1.5rem 1rem 1rem; font-size: 1rem; }
+  .talk-frame .slide-heading, .cover-copy { width: 100%; margin: 0; }
+  .talk-frame .slide-heading :is(h1, h2) { font-size: clamp(1.6rem, 6vw, 2.5rem); }
+  .talk-frame .talk-label, .talk-frame .talk-small, .talk-frame .code-card a { font-size: .93rem; }
+  .talk-frame .talk-lead, .talk-frame h3 { font-size: 1.25rem; }
+  .talk-frame .slide-evidence, .talk-frame .talk-grid, .talk-flow, .next-steps { display: grid; grid-template-columns: 1fr; gap: 1rem; }
+  .talk-frame .talk-card, .talk-flow li, .code-card { min-height: 0; padding: 1rem; gap: .65rem; border-radius: .5rem; }
+  .talk-frame .talk-value { font-size: 2.8rem; }
+  .talk-frame .talk-disc { height: 2.6rem; width: 2.6rem; font-size: 1.3rem; }
+  .talk-frame .talk-line, .code-card pre, .shortcut { font-size: 1rem; }
+  .talk-frame .talk-band, .talk-frame .closing-link { padding: .85rem; }
+  .talk-frame .specimen, .talk-frame .cover-object { position: static; width: min(100%, 19rem); padding: .7rem; margin: auto; }
+  .training-inset { flex-wrap: wrap; gap: .75rem; }
+  .training-inset figure { flex-basis: 9rem; }
+  .training-inset img { max-height: 8rem; }
+  .photo-pair { gap: .6rem; }
+  .talk-frame figure figcaption, .slide-foot { font-size: .875rem; }
+  .talk-frame figure figcaption { padding: .45rem; }
+  .slide-folio { padding-top: .55rem; }
+  .slide-conditions { margin-bottom: .5rem; }
+  .talk-frame .matrix-pair table { font-size: 1rem; }
+  .talk-frame .matrix-pair :is(th, td) { padding: .4rem; }
+  .talk-flow li::after, .next-steps::before { display: none; }
+  .next-steps li { gap: .6rem; }
+  .cover-copy p + p, .cover-links { margin-top: 1rem; }
+  .talk-frame a { overflow-wrap: anywhere; }
+}
+@media screen and (max-width: 420px) {
+  .photo-pair { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html:has(.talk), .talk, .talk * { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
+}

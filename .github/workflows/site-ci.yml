@@ -1,0 +1,66 @@
+name: Site checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: "17 4 * * 1"
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: site
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: site/.node-version
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - name: Install site packages
+        run: npm ci
+      - name: Install Chromium and its system libraries
+        run: npx playwright install --with-deps chromium
+      - name: Verify the site
+        timeout-minutes: 45
+        run: npm run verify
+        env:
+          ASTRO_TELEMETRY_DISABLED: "1"
+          WRANGLER_SEND_METRICS: "false"
+      - name: Check links in built HTML
+        uses: lycheeverse/lychee-action@v2
+        with:
+          args: --config site/lychee.toml --offline --root-dir site/dist 'site/dist/**/*.html'
+          fail: true
+      - name: Collect external destinations
+        if: github.event_name != 'pull_request'
+        run: node scripts/check-links.mjs --external-list
+      - name: Check external destinations
+        if: github.event_name != 'pull_request'
+        uses: lycheeverse/lychee-action@v2
+        with:
+          args: --config site/lychee.toml site/reports/external-urls.txt
+          output: site/reports/external-links.md
+          fail: true
+      - name: Save diagnostic reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: site-check-reports
+          path: site/reports/
+          if-no-files-found: ignore
+      - name: Save the verified talk
+        uses: actions/upload-artifact@v4
+        with:
+          name: cats-and-dogs-talk
+          path: site/dist/talk/cats-and-dogs-talk.pdf
+          if-no-files-found: error

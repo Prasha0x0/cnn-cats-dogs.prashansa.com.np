@@ -13,6 +13,7 @@ Each "# %%" marks a cell, so the file also runs cell by cell in VS Code or Jupyt
 import argparse
 import json
 import random
+import sys
 import time
 import warnings
 from pathlib import Path
@@ -30,7 +31,7 @@ from torch.utils.data import DataLoader, Dataset
 from torchvision import models
 from torchvision.transforms import v2
 
-parser = argparse.ArgumentParser()
+parser = argparse.ArgumentParser(allow_abbrev=False)
 parser.add_argument("--data", default="data/PetImages", help="folder with one sub-folder per class")
 parser.add_argument("--out", default="outputs")
 parser.add_argument("--max-per-class", type=int, default=0, help="0 = use every image")
@@ -38,7 +39,12 @@ parser.add_argument("--img-size", type=int, default=128)
 parser.add_argument("--epochs-cnn", type=int, default=15)
 parser.add_argument("--epochs-resnet", type=int, default=4)
 parser.add_argument("--batch-size", type=int, default=64)
-args, _ = parser.parse_known_args()
+# A kernel owns argv during cell execution. %run and the CLI pass script arguments.
+kernel_cell = "ipykernel" in sys.modules and "__file__" not in globals()
+args = parser.parse_args([] if kernel_cell else None)
+
+if min(args.epochs_cnn, args.epochs_resnet) < 1:
+    raise ValueError("Use at least one epoch for each model.")
 
 OUT = Path(args.out)
 OUT.mkdir(parents=True, exist_ok=True)
@@ -89,6 +95,12 @@ n = len(samples)
 n_train, n_val = int(0.70 * n), int(0.15 * n)
 train_s, val_s, test_s = samples[:n_train], samples[n_train:n_train + n_val], samples[n_train + n_val:]
 print(f"Train {len(train_s)}, validation {len(val_s)}, test {len(test_s)}")
+
+if not train_s or not val_s or len(test_s) < 6:
+    raise ValueError("Supply more readable images. Training and validation need samples, "
+                     "and the Grad-CAM figure needs six test images.")
+if len({label for _, label, _ in test_s}) != len(CLASSES):
+    raise ValueError("The test split needs examples from every class. Supply more images per class.")
 
 MEAN, STD = [0.485, 0.456, 0.406], [0.229, 0.224, 0.225]  # ImageNet statistics (ResNet18 expects them)
 train_tf = v2.Compose([
@@ -174,7 +186,7 @@ def run_epoch(model, loader, optimizer=None):
 
 def fit(model, epochs, optimizer, scheduler, name):
     model.to(device)
-    history, best_acc = [], 0.0
+    history, best_acc = [], -1.0
     for epoch in range(1, epochs + 1):
         t0 = time.time()
         tr_loss, tr_acc = run_epoch(model, loaders["train"], optimizer)
@@ -252,7 +264,12 @@ plt.savefig(OUT / "confusion_matrices.png", dpi=150)
 plt.close()
 
 # %% 6. Mistakes: the test images the best model got most wrong
-best_name = max(results, key=lambda k: results[k]["test_accuracy"])
+# Select the gallery by peak validation accuracy. A tie keeps SimpleCNN.
+validation_accuracy = {
+    "SimpleCNN (from scratch)": hist_cnn[:, 3].max(),
+    "ResNet18 (transfer learning)": hist_res[:, 3].max(),
+}
+best_name = max(validation_accuracy, key=validation_accuracy.get)
 best_model = resnet if "ResNet" in best_name else cnn
 r = results[best_name]
 wrong = (r["preds"] != r["labels"]).nonzero().flatten()
