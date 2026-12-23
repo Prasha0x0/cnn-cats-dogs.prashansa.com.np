@@ -97,10 +97,18 @@ async function liteMotion(page) {
   await host.locator('[data-act]').first().waitFor();
   // The film comes first on the page.
   await host.evaluate(el => el.scrollIntoView({ behavior: 'instant' }));
+  // The scroll above can start the light renderer. A visitor must see the poster or the points.
   await page.waitForFunction(() => {
+    const seen = el => el?.checkVisibility({ opacityProperty: true, visibilityProperty: true });
     const image = document.querySelector('.j-stills [data-poster="pets"][data-on] img');
-    return image?.naturalWidth && image.checkVisibility({opacityProperty:true,visibilityProperty:true});
-  });
+    if (image?.naturalWidth && seen(image)) return true;
+    const canvas = document.querySelector('#journey canvas[data-surface="lite"]');
+    if (!canvas?.width || !seen(canvas)) return false;
+    const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+    let points = 0;
+    for (let k = 3; k < data.length; k += 4) if (data[k]) points++;
+    return points > 100;
+  }, null, { timeout: 15000 });
   // Two fractional holds ensure the canvas itself is on screen for both shots.
   const at = async fraction => {
     await page.evaluate(v => {
@@ -342,7 +350,9 @@ async function runPages(browser,origin,part) {
       catch(error) {failures.push(`${job.label}: ${error.message}`);await report(`failure-${job.label}`,{job,error:error.stack});}
     }
   }
-  await Promise.all(Array.from({length:Math.min(queue.length,4)},run));
+  // Each home page draws two scenes on the CPU. Too many at once starve each other on a small runner.
+  const lanes=queue.some(job=>job.route==='/')?2:4;
+  await Promise.all(Array.from({length:Math.min(queue.length,lanes)},run));
   if(failures.length) throw Error(failures.join('\n'));
 }
 async function score(origin,route,preset) {
