@@ -37,7 +37,7 @@ jobs:
         run: |
           uv run --with nbformat python - <<'PY'
           import nbformat
-          notebook = nbformat.read("cnn_cats_dogs.ipynb", as_version=nbformat.NO_CONVERT, encoding="utf-8")
+          notebook = nbformat.read("cnn_cats_dogs.ipynb", as_version=nbformat.NO_CONVERT)
           nbformat.validate(notebook)
           assert notebook.nbformat == 4
           for cell in notebook.cells:
