@@ -124,13 +124,10 @@ button,select,summary { cursor: pointer; }
   33.333333% { opacity: 0; }
   100% { opacity: 0; }
 }
-@media (prefers-reduced-motion: no-preference) {
-  html:not([data-still]) .pixel-frieze[data-in-view] .walk-frame {
-    animation: walking-cells 1.8s steps(1,end) infinite;
-  }
-  html:not([data-still]) .pixel-frieze[data-in-view] .frame-1 { animation-delay: -1.2s; }
-  html:not([data-still]) .pixel-frieze[data-in-view] .frame-2 { animation-delay: -.6s; }
-}
+/* theme-init.js sets data-still from the visitor's choice or the system setting. */
+html:not([data-still]) .pixel-frieze[data-in-view] .walk-frame { animation: walking-cells 1.8s steps(1,end) infinite; }
+html:not([data-still]) .pixel-frieze[data-in-view] .frame-1 { animation-delay: -1.2s; }
+html:not([data-still]) .pixel-frieze[data-in-view] .frame-2 { animation-delay: -.6s; }
 .plate-label {
   display: inline-flex; width: fit-content; max-width: 100%; align-items: stretch;
   border: 3px double var(--rule); background: var(--card); color: var(--ink);
@@ -176,7 +173,7 @@ button,select,summary { cursor: pointer; }
 .bar-axis { border-top: 1px solid var(--rule); color: var(--muted); font-size: .9rem; }
 
 @media (prefers-reduced-motion: reduce) {
-  *,*::before,*::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  html:not([data-motion]),html:not([data-motion]) *,html:not([data-motion]) *::before,html:not([data-motion]) *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
 html[data-still] *,html[data-still] *::before,html[data-still] *::after {
   animation-play-state: paused !important; transition: none !important; scroll-behavior: auto !important;

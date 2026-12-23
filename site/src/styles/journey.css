@@ -129,7 +129,7 @@
 .j-copy :last-child { margin-bottom: 0; }
 .j-copy a { color: var(--j-lamp); text-underline-offset: .2em; }
 .j-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 10px; }
-.j-actions a, .j-controls button, .j-next {
+.j-actions a, .j-play, .j-controls button, .j-next {
   display: inline-flex;
   justify-content: center;
   align-items: center;
@@ -149,7 +149,7 @@
 }
 .j-actions a:first-child { background: #f6dbac; color: #251e15; border-color: #f6dbac; }
 .j-journey :is(a,button,input,summary):focus-visible { outline: 3px solid #b3e5f0; outline-offset: 3px; }
-.j-actions a:hover, .j-controls button:hover, .j-next:hover { border-color: var(--j-lamp); text-decoration: underline; }
+.j-actions a:hover, .j-play:hover, .j-controls button:hover, .j-next:hover { border-color: var(--j-lamp); text-decoration: underline; }
 .j-controls {
   display: grid;
   grid-template-columns: auto minmax(32px,1fr) auto;
