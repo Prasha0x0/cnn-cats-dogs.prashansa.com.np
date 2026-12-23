@@ -48,6 +48,16 @@ The script uses CUDA when available and a CPU otherwise. It holds the selected i
 
 Open `runs/repeat-01/metrics.json` for the split sizes and test accuracies. The same directory holds the figures and each model’s best weights. Choose another directory for a later run so you can compare the outputs.
 
+## Read a photo with your local model
+
+Train ResNet18 with `cnn_cats_dogs.py` using the `Cat/` and `Dog/` folders. Keep `resnet18.pt` and `metrics.json` together in the training output directory. From the repository root, run:
+
+```sh
+uv run --with-requirements requirements-app.txt streamlit run app.py
+```
+
+Open the local address and enter your training output directory, for example `runs/published-settings`. Choose a JPEG, PNG or WebP photo, then select **Read photo**. The app shows the centre crop and both model probabilities. Select **Show the Grad-CAM overlay** before reading the photo to see which regions support the predicted class. A high probability can accompany a wrong answer. The public site shows saved results and runs no trained model.
+
 ## How it works
 
 1. **Prepare the photos.** The script uses seed 42. It shuffles paths within each class, selects the requested number, and decodes the readable files. It resizes each photo to a 110 × 110 square for this experiment. This can change the animal’s proportions. It then shuffles the readable files together and splits them into training, validation and test sets.
@@ -95,6 +105,8 @@ ResNet18 had higher test accuracy in both runs. Both used seed 42. These results
 | --- | --- |
 | `cnn_cats_dogs.ipynb` | Project notebook with the data download |
 | `cnn_cats_dogs.py` | Training, evaluation and figure generation |
+| `app.py`, `requirements-app.txt` | Local app that reads one photo with your trained ResNet18 |
+| `tests/` | Tests for the local app |
 | `requirements.txt` | Python dependencies for a local run |
 | `outputs/` | Published metrics and five original figures |
 | `site/` | Source and assets for the five-page showcase |
