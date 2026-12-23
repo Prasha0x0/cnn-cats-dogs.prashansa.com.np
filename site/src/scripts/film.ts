@@ -41,6 +41,12 @@ function mount(root: HTMLElement) {
   let loaded = false, left = false, failed = false;
   let visible = false, journeyOwns = false;
   let gate = Boolean((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData);
+  const darkScheme = matchMedia('(prefers-color-scheme: dark)');
+  // The header's theme choice comes first, then the system.
+  const isNight = () => {
+    const theme = document.documentElement.dataset.theme;
+    return theme ? theme === 'dark' : darkScheme.matches;
+  };
   const quality: FilmQuality = { density: Math.min(1.4, devicePixelRatio || 1), half: false };
   let stage: FilmStage | undefined, canvas: HTMLCanvasElement | undefined;
   let data: FilmData | undefined, timeline: typeof import('../scene/film-timeline') | undefined;
@@ -176,7 +182,7 @@ function mount(root: HTMLElement) {
         try {
           const full = await import('../scene/film-stage');
           if (ticket !== generation || !canRun()) return;
-          replacement = full.createFilmStage(fresh, data, { gl, quality, onTooSlow: fallback });
+          replacement = full.createFilmStage(fresh, data, { gl, quality, night: isNight(), onTooSlow: fallback });
           replacement.draw(clock.filmAt(time, phone.matches), true);
         } catch {
           replacement?.dispose();
@@ -194,12 +200,13 @@ function mount(root: HTMLElement) {
         }
         const cpu = await import('../scene/film-lite');
         if (ticket !== generation || !canRun()) return;
-        replacement = cpu.createFilmStage(fresh, data, { quality, onTooSlow: fallback });
+        replacement = cpu.createFilmStage(fresh, data, { quality, night: isNight(), onTooSlow: fallback });
         replacement.draw(clock.filmAt(time, phone.matches), true);
       }
       if (!replacement || ticket !== generation || !canRun()) return;
       const old = stage, oldCanvas = canvas;
       stage = replacement; canvas = fresh;
+      stage.setNight(isNight());
       root.dataset.tier = lite ? 'lite' : 'full';
       showFrame(clock.filmAt(time, phone.matches));
       fresh.classList.remove('film-buffer');
@@ -297,6 +304,9 @@ function mount(root: HTMLElement) {
     checkJourney();
   }, { threshold: [0, .30, 1] }).observe(root.querySelector('.film-screen')!);
 
+  const recolour = () => { stage?.setNight(isNight()); draw(true); };
+  new MutationObserver(recolour).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  darkScheme.addEventListener('change', recolour);
   const resize = () => { stage?.resize(); draw(true); };
   new ResizeObserver(resize).observe(slot);
   phone.addEventListener('change', resize);

@@ -1,4 +1,4 @@
-import { eye, paper, sceneScale, type FilmData, type FilmOptions, type FilmStage } from './film-data';
+import { eye, ground, sceneScale, type FilmData, type FilmOptions, type FilmStage } from './film-data';
 
 const buckets = 256;
 const interval = 1000 / 30;
@@ -6,7 +6,7 @@ const clamp = (x: number) => Math.min(1, Math.max(0, x));
 const smooth = (x: number) => x * x * (3 - 2 * x);
 const byte = (x: number) => (x + .5) | 0;
 
-export function createFilmStage(canvas: HTMLCanvasElement, data: FilmData, _options: FilmOptions): FilmStage {
+export function createFilmStage(canvas: HTMLCanvasElement, data: FilmData, options: FilmOptions): FilmStage {
   const ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: true });
   if (!ctx) throw Error('Cannot start the paper canvas.');
   const { n, flight, states, reliefAcross, reliefDown, pitch } = data;
@@ -15,6 +15,7 @@ export function createFilmStage(canvas: HTMLCanvasElement, data: FilmData, _opti
   const tile = new Float32Array(n), opacity = new Float32Array(n);
   const rgb = new Uint32Array(n);
   let w = 0, h = 0, due = -1, previous = -1;
+  let night = options.night;
   let image: ImageData, base: Uint32Array, pixels: Uint32Array;
 
   function resize() {
@@ -25,14 +26,17 @@ export function createFilmStage(canvas: HTMLCanvasElement, data: FilmData, _opti
     const height = Math.max(1, Math.round(cssH * factor));
     if (width === w && height === h) return;
     canvas.width = w = width; canvas.height = h = height;
-    ctx!.fillStyle = paper;
+    paintGround();
+  }
+  function paintGround() {
+    ctx!.fillStyle = ground(night);
     ctx!.fillRect(0, 0, w, h);
     ctx!.save();
     ctx!.translate(w * .50, h * .92);
     ctx!.scale(w * .36, h * .0325);
     const shadow = ctx!.createRadialGradient(0, 0, 0, 0, 0, 1);
     for (let i = 0; i <= 8; i++) {
-      shadow.addColorStop(i / 8, `rgba(51,43,33,${.15 * (1 - i / 8) ** 2})`);
+      shadow.addColorStop(i / 8, `rgba(${night ? '158,133,102' : '51,43,33'},${(night ? .17 : .15) * (1 - i / 8) ** 2})`);
     }
     ctx!.fillStyle = shadow;
     ctx!.fillRect(-1, -1, 2, 2);
@@ -46,6 +50,11 @@ export function createFilmStage(canvas: HTMLCanvasElement, data: FilmData, _opti
 
   return {
     resize,
+    setNight(value) {
+      if (value === night) return;
+      night = value;
+      paintGround();
+    },
     draw(f, force = false) {
       const ms = f.time * 1000;
       if (!force && ms > previous && ms - previous < 90 && ms + .25 < due) return;
@@ -55,7 +64,7 @@ export function createFilmStage(canvas: HTMLCanvasElement, data: FilmData, _opti
       pixels.set(base);
       head.fill(-1);
       const a = states[f.from]!, b = states[f.to]!;
-      const ap = a.xyz, bp = b.xyz, ac = a.rgba, bc = b.rgba;
+      const ap = a.xyz, bp = b.xyz, ac = night ? a.night : a.rgba, bc = night ? b.night : b.rgba;
       const cam = f.camera, cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
       const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
       const focal = sceneScale(w, h, cam) * eye;

@@ -2,7 +2,7 @@ import {
   BufferAttribute, BufferGeometry, Mesh, OrthographicCamera, PlaneGeometry,
   Points, Scene, ShaderMaterial, Vector2, Vector4, WebGLRenderer,
 } from 'three';
-import { eye, paper, sceneScale, type FilmData, type FilmOptions, type FilmStage } from './film-data';
+import { eye, ground, sceneScale, type FilmData, type FilmOptions, type FilmStage } from './film-data';
 import type { FilmFrame } from './film-timeline';
 
 const vertex = `
@@ -66,10 +66,11 @@ void main(){
   gl_Position = vec4(shadowBox.xy + local*shadowBox.zw,.97,1.);
 }`;
 const shadeFragment = `
+uniform vec4 shade;
 varying vec2 local;
 void main(){
   float d = max(0.,1.-length(local));
-  gl_FragColor = vec4(.20,.17,.13,.15*d*d);
+  gl_FragColor = vec4(shade.rgb,shade.a*d*d);
 }`;
 
 export function createFilmStage(canvas: HTMLCanvasElement, data: FilmData, options: FilmOptions): FilmStage {
@@ -77,7 +78,8 @@ export function createFilmStage(canvas: HTMLCanvasElement, data: FilmData, optio
     canvas, context: options.gl, alpha: false, antialias: false,
     powerPreference: 'low-power', stencil: false,
   });
-  renderer.setClearColor(paper);
+  let night = options.night;
+  renderer.setClearColor(ground(night));
   renderer.autoClear = false;
   let dead = false, shaderFailed = false;
   const lost = (event: Event) => {
@@ -98,8 +100,12 @@ export function createFilmStage(canvas: HTMLCanvasElement, data: FilmData, optio
     uniforms, vertexShader: vertex, fragmentShader: fragment, transparent: true,
   });
   const shadowBox = new Vector4();
+  const shade = new Vector4();
+  // A soft shadow on paper, a faint pool of lamp light at night.
+  const setShade = () => { if (night) shade.set(.62, .52, .40, .17); else shade.set(.20, .17, .13, .15); };
+  setShade();
   const shadowMaterial = new ShaderMaterial({
-    uniforms: { shadowBox: { value: shadowBox } },
+    uniforms: { shadowBox: { value: shadowBox }, shade: { value: shade } },
     vertexShader: shadeVertex, fragmentShader: shadeFragment,
     transparent: true, depthTest: false, depthWrite: false,
   });
@@ -109,7 +115,8 @@ export function createFilmStage(canvas: HTMLCanvasElement, data: FilmData, optio
   scene.add(quad);
 
   const coords = data.states.map(s => new BufferAttribute(s.xyz, 3));
-  const inks = data.states.map(s => new BufferAttribute(s.rgba, 4, true));
+  const paperInks = data.states.map(s => new BufferAttribute(s.rgba, 4, true));
+  const nightInks = data.states.map((s, i) => s.night === s.rgba ? paperInks[i]! : new BufferAttribute(s.night, 4, true));
   const geom = new BufferGeometry();
   geom.setAttribute('flight', new BufferAttribute(data.flight, 4));
   geom.setAttribute('across', new BufferAttribute(data.reliefAcross, 3));
@@ -120,6 +127,7 @@ export function createFilmStage(canvas: HTMLCanvasElement, data: FilmData, optio
 
   let first = -1, second = -1;
   function bind(a: number, b: number) {
+    const inks = night ? nightInks : paperInks;
     geom.setAttribute('position', coords[a]!);
     geom.setAttribute('target', coords[b]!);
     geom.setAttribute('sourceInk', inks[a]!);
@@ -143,6 +151,14 @@ export function createFilmStage(canvas: HTMLCanvasElement, data: FilmData, optio
   resize();
   return {
     resize,
+    setNight(value) {
+      if (dead || value === night) return;
+      night = value;
+      renderer.setClearColor(ground(night));
+      setShade();
+      first = second = -1;
+      uploaded.fill(0);
+    },
     draw(f, force = false) {
       if (dead) return;
       const now = performance.now(), delta = now - last;
@@ -197,7 +213,8 @@ export function createFilmStage(canvas: HTMLCanvasElement, data: FilmData, optio
       dead = true;
       canvas.removeEventListener('webglcontextlost', lost);
       coords.forEach((a, i) => geom.setAttribute(`oldPosition${i}`, a));
-      inks.forEach((a, i) => geom.setAttribute(`oldInk${i}`, a));
+      paperInks.forEach((a, i) => geom.setAttribute(`oldInk${i}`, a));
+      nightInks.forEach((a, i) => geom.setAttribute(`oldNight${i}`, a));
       geom.dispose(); material.dispose();
       quad.geometry.dispose(); shadowMaterial.dispose();
       renderer.dispose(); renderer.forceContextLoss();

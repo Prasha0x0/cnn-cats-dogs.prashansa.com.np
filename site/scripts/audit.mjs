@@ -137,6 +137,15 @@ async function checkFilm(page) {
     await film.locator('input[type=range]').evaluate(el => el.valueAsNumber));
   await page.waitForTimeout(2500);
   assert.ok(!first.equals(await shot()), 'The film picture does not change');
+  // The film follows the theme at once. The first canvas pixel shows its ground colour.
+  for (const [theme, dark] of [['dark', true], ['light', false]]) {
+    await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+    await page.waitForFunction(want => {
+      const pixel = document.querySelector('#film canvas')?.getContext('2d')?.getImageData(1, 1, 1, 1).data;
+      return pixel && (pixel[0] < 90) === want;
+    }, dark);
+  }
+  await page.evaluate(() => { delete document.documentElement.dataset.theme; });
   await film.getByRole('button', { name: /pause/i }).click();
   await state('paused');
   const held = await shot();
