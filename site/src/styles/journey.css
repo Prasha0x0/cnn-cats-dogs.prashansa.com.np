@@ -75,6 +75,8 @@
 }
 .j-poster { display: block; }
 .j-poster img { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* The tall posters hold the scene in their upper half. Keep that half on short phones. */
+@media (max-width: 719px) { .j-poster img { object-position: 50% 0; } }
 /* With scripts off, the last section illustrates the saved map. */
 .j-journey:not([data-script]) #look [data-poster="photo"] { display: none; }
 .j-journey:not([data-script]) #look [data-poster="relief"][hidden] { display: block !important; }

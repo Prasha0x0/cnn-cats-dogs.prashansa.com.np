@@ -1,0 +1,96 @@
+---
+import { camCases, figureMeta, links, models, run, stages } from '../data/run';
+import { cues, DURATION, ticks } from '../scene/film-timeline';
+import '../styles/film.css';
+
+const assets = import.meta.glob<string>('../assets/scene/film/film-*.webp', {
+  eager: true, query: '?url', import: 'default',
+});
+const wide = assets['../assets/scene/film/film-wide.webp'];
+const tall = assets['../assets/scene/film/film-tall.webp'];
+const photo = camCases[0];
+const blocks = stages.scratch.slice(0, -1).map(s => {
+  const [maps, height, width] = s.shape.split('×').map(Number);
+  return `${run.imgSize ** 2 / (height! * width!)} of ${maps}`;
+});
+---
+<section id="film" class="film" aria-label="One photo through two models" tabindex="0" data-state="waiting">
+  <div class="film-screen">
+    <div class="film-art" data-poster={wide && tall ? 'yes' : 'no'}>
+      <div class="film-picture-space" aria-hidden="true">
+        <div class="film-scene">
+          {(wide || tall) && <picture class="film-poster">
+            {tall && <source media="(max-width: 719px) and (min-height: 521px)" srcset={tall} width="960" height="800"/>}
+            <img src={wide ?? tall} alt="" width={wide ? 1320 : 960} height={wide ? 1000 : 800}
+              fetchpriority="high" decoding="async"/>
+          </picture>}
+        </div>
+      </div>
+      <div class="film-copy" aria-hidden="true">
+        {cues.map((text, i) => <div class="film-cue" data-cue={i}>
+          <p class="film-title">{text}</p>
+          {i === 3 && <p class="film-detail">
+            <span data-film-maps></span>Illustration with example filters
+          </p>}
+          {i === 4 && <p class="film-detail" data-film-pooling>One average per map</p>}
+          {i === 5 && <>
+            <div class="film-results">
+              {models.map((model, j) => <div class:list={['film-result', model.id]}>
+                <p class="film-count">
+                  <strong data-film-count={model.id}>{model.correct}</strong>
+                  <small>of {model.total}</small>
+                </p>
+                <p>{j === 0 ? 'Trained from scratch' : 'ResNet18, trained on ImageNet first'}</p>
+              </div>)}
+            </div>
+            <p class="film-detail">Correct answers · One split, one seed</p>
+          </>}
+          {i === 7 && <p class="film-detail">ResNet18 Grad-CAM</p>}
+          {i === 8 && <p class="film-detail">Scroll to follow one photo</p>}
+        </div>)}
+      </div>
+    </div>
+    <div class="film-tools">
+      <button class="btn film-toggle" type="button" data-film-toggle hidden>
+        <span class="film-toggle-icon" aria-hidden="true"></span>
+        <span data-film-action>Pause</span>
+      </button>
+      <div class="film-transport" hidden>
+        <div class="film-rail" aria-hidden="true">
+          <svg viewBox={`0 0 ${DURATION} 8`} preserveAspectRatio="none">
+            {ticks.map(t => <line x1={t} x2={t} y1="2" y2="8" vector-effect="non-scaling-stroke"/>)}
+          </svg>
+          <span class="film-position"></span>
+          <span class="film-running"><span data-film-label>pets</span></span>
+        </div>
+        <input data-film-range type="range" min="0" max={DURATION} step="0.01" value="0"
+          aria-label="Film time in seconds"/>
+      </div>
+      <a class="film-skip" href="#start">Skip to the story</a>
+      <details class="film-reading">
+        <summary>Read the film</summary>
+        <div class="film-transcript" tabindex="0" role="region" aria-label="Film transcript">
+          <p><strong>Cat or dog?</strong> A sitting cat and dog are made of points. The camera moves closer.</p>
+          <p><strong>You see a dog.</strong> The points form a real test photo.
+            A model sees {(run.imgSize ** 2).toLocaleString('en-GB')} pixels.</p>
+          <p><strong>It looks for patterns, block by block.</strong> The stacks show {blocks.join(', ')} maps.
+            This is an illustration with example filters. The map counts come from the scratch model.</p>
+          <p><strong>Then it picks one answer.</strong> Each map becomes one average. The last layer uses the
+            averages to give two scores. The two heads show the possible answers. The archive gives no
+            scratch model score for this dog.</p>
+          <p><strong>{run.split.test} test photos. Two models.</strong> Each dot stands for one answer.
+            The model trained from scratch got {models[0].correct} right. ResNet18 trained on ImageNet
+            first and got {models[1].correct} right. One split, one seed.</p>
+          <p><strong>ResNet18 called this dog a cat.</strong> Its Cat probability rounds to {photo.score}%.
+            The strongest signal lay beside the dog. High ground shows a stronger Grad-CAM response
+            for Cat. We estimated the {run.cam.side} × {run.cam.side} map from the colours in
+            <a href={figureMeta[5].original}>the saved figure</a>.</p>
+          <p><strong>Cats and dogs.</strong> The points form the two pets again. Scroll to follow one photo.</p>
+          <p>Photo from <a href={links.dataset}>Microsoft Cats and Dogs, via Kaggle</a>.</p>
+        </div>
+      </details>
+    </div>
+  </div>
+  <p data-film-error hidden>The film could not load. Read the film or skip to the story.</p>
+</section>
+<script src="../scripts/film.ts"></script>

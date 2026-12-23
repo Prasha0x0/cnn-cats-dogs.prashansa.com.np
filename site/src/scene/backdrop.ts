@@ -4,7 +4,7 @@ const fragmentShader = `
 varying vec2 st;
 uniform vec2 viewport, foot;
 uniform vec4 headBox;
-uniform float clockTime, night, roomWidth, opening;
+uniform float clockTime, night, roomWidth, opening, detail;
 
 float hash(vec2 p) {
   vec3 p3 = fract(vec3(p.xyx)*0.1031);
@@ -37,8 +37,6 @@ vec3 floorColour(vec2 q, vec2 tile, float aa) {
     fibre *= 1.0+0.027*sin(radius*170.0)*(1.0-smoothstep(0.006,0.03,fwidth(radius)));
     wood = mix(wood,fibre,rim*0.88);
   }
-
-  // Broad amber light from a low lamp outside the frame, including the weave.
   vec2 pool = (q-vec2(-0.29,-0.031))*vec2(2.7,10.0);
   float lamp = exp(-dot(pool,pool));
   wood *= 1.0+0.17*lamp;
@@ -49,14 +47,13 @@ vec3 floorColour(vec2 q, vec2 tile, float aa) {
   float crossbar = strip(q.y+0.08+0.11*beamX,0.005,0.012);
   wood += vec3(0.105,0.118,0.145)*light*(1.0-0.77*max(sash,crossbar));
   wood *= 1.0-0.38*exp(-dot(q*vec2(3.7,31.0),q*vec2(3.7,31.0)));
-
   vec2 yarn = q-vec2(-0.415,-0.044);
   float thread = strip(yarn.y+0.021-0.006*sin(yarn.x*95.0),0.001,aa+0.001);
   wood = mix(wood,vec3(0.43,0.272,0.149),thread*smoothstep(0.0,0.018,yarn.x)*
     (1.0-smoothstep(0.11,0.135,yarn.x)));
   vec2 ball = yarn/vec2(0.031,0.029);
   float ballMask = 1.0-smoothstep(0.93,1.08,length(ball));
-  float wrap = 0.032*cos(16.0*ball.x+7.0*ball.y+4.0*ball.y*ball.y);
+  float wrap = 0.032*cos(16.0*ball.x+7.0*ball.y+4.0*ball.x*0.0+4.0*ball.y*ball.y);
   vec3 wool = vec3(0.48,0.291,0.159)*(0.86+0.19*ball.y-0.13*ball.x+wrap);
   return mix(wood,wool,ballMask);
 }
@@ -70,9 +67,6 @@ void main() {
     float warm = exp(-1.25*length(q-vec2(-0.60,0.29)));
     vec3 room = mix(vec3(0.105,0.087,0.092),vec3(0.42,0.267,0.171),warm);
     room += vec3(0.11,0.053,0.018)*exp(-3.8*length(q-vec2(-0.49,0.33)));
-
-    // The opening pane surrounds the dog's projected upper head. The extra
-    // pane is on its right. Both cross rails fall outside the head box.
     vec2 hc = (headBox.xy+headBox.zw)*0.5;
     vec2 clearPane = max((headBox.zw-headBox.xy)*0.5,vec2(0.085,0.075))+vec2(0.030,0.035);
     vec2 centre = mix(vec2(0.29,0.57),hc+vec2(0.043,0.018),opening);
@@ -94,16 +88,17 @@ void main() {
     room = mix(room,mix(sky,vec3(0.135,0.146,0.155),bars),box(win,pane,edge));
     room = mix(room,vec3(0.32,0.27,0.23),
       box(win+vec2(0.0,pane.y+0.024),vec2(pane.x+0.034,0.006),edge));
-
-    float shaftX = q.x-centre.x-0.53*(q.y-centre.y+0.13);
-    float shaft = exp(-16.0*abs(shaftX))*(1.0-smoothstep(0.28,0.50,q.y));
     if (q.y < horizon) room = floorColour(q,floorUV,edge);
-    room += vec3(0.107,0.118,0.127)*shaft;
-    vec2 drift = q*vec2(29.0,23.0)+vec2(clockTime*0.019,-clockTime*0.045);
-    vec2 cell = floor(drift);
-    vec2 mote = fract(drift)-0.18-0.64*vec2(hash(cell),hash(cell+17.0));
-    room += vec3(0.52,0.43,0.30)*(1.0-smoothstep(0.004,0.036,length(mote)))
-      *step(0.66,hash(cell+3.1))*(0.12+shaft);
+    if (detail > 0.0) {
+      float shaftX = q.x-centre.x-0.53*(q.y-centre.y+0.13);
+      float shaft = exp(-16.0*abs(shaftX))*(1.0-smoothstep(0.28,0.50,q.y));
+      room += detail*vec3(0.107,0.118,0.127)*shaft;
+      vec2 drift = q*vec2(29.0,23.0)+vec2(clockTime*0.019,-clockTime*0.045);
+      vec2 cell = floor(drift);
+      vec2 mote = fract(drift)-0.18-0.64*vec2(hash(cell),hash(cell+17.0));
+      room += detail*vec3(0.52,0.43,0.30)*(1.0-smoothstep(0.004,0.036,length(mote)))
+        *step(0.66,hash(cell+3.1))*(0.12+shaft);
+    }
     col = mix(room,col,night);
   }
   if (night > 0.001 && q.y < horizon) {
@@ -118,37 +113,24 @@ void main() {
 
 export class Backdrop {
   private readonly uniforms = {
-    viewport: { value: new Vector2(1, 1) }, foot: { value: new Vector2() },
-    headBox: { value: new Vector4(0.1, 0.35, 0.35, 0.65) },
-    clockTime: { value: 0 }, night: { value: 0 }, roomWidth: { value: 1 }, opening: { value: 0 },
+    viewport:{value:new Vector2(1,1)},foot:{value:new Vector2()},headBox:{value:new Vector4(.1,.35,.35,.65)},
+    clockTime:{value:0},night:{value:0},roomWidth:{value:1},opening:{value:0},detail:{value:1},
   };
-  private readonly geometry = new PlaneGeometry(2, 2);
-  private readonly material = new ShaderMaterial({
-    uniforms: this.uniforms, depthTest: false, depthWrite: false, toneMapped: false,
-    vertexShader: `varying vec2 st;
-      void main(){ st = uv; gl_Position = vec4(position.xy, 0.999, 1.0); }`,
+  private readonly geometry=new PlaneGeometry(2,2);
+  private readonly material=new ShaderMaterial({
+    uniforms:this.uniforms,depthTest:false,depthWrite:false,toneMapped:false,
+    vertexShader:'varying vec2 st; void main(){st=uv;gl_Position=vec4(position.xy,0.999,1.0);}',
     fragmentShader,
   });
-  readonly object = new Mesh(this.geometry, this.material);
+  readonly object=new Mesh(this.geometry,this.material);
 
-  constructor() {
-    this.object.frustumCulled = false;
-    this.object.renderOrder = -10;
-  }
+  constructor() { this.object.frustumCulled=false; this.object.renderOrder=-10; }
 
-  set(w: number, h: number, x: number, y: number, scale: number, time: number,
-    night: number, opening: number, head: Vector4): void {
-    this.uniforms.viewport.value.set(w, h);
-    this.uniforms.foot.value.set(x, y);
-    this.uniforms.roomWidth.value = Math.max(0.05, scale);
-    this.uniforms.clockTime.value = time;
-    this.uniforms.night.value = night;
-    this.uniforms.opening.value = opening;
-    this.uniforms.headBox.value.copy(head);
+  set(w:number,h:number,x:number,y:number,scale:number,time:number,night:number,opening:number,head:Vector4,detail:number) {
+    const u=this.uniforms;
+    u.viewport.value.set(w,h); u.foot.value.set(x,y); u.roomWidth.value=Math.max(.05,scale);
+    u.clockTime.value=time; u.night.value=night; u.opening.value=opening;
+    u.headBox.value.copy(head); u.detail.value=detail;
   }
-
-  dispose(): void {
-    this.material.dispose();
-    this.geometry.dispose();
-  }
+  dispose() { this.material.dispose(); this.geometry.dispose(); }
 }

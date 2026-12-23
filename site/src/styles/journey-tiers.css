@@ -1,0 +1,46 @@
+.j-world > .j-room-plate,.j-world > .j-night-plate {
+  position:absolute;
+  inset:0;
+  background-position:center;
+  background-size:cover;
+  pointer-events:none;
+}
+.j-room-plate {
+  --fallback:radial-gradient(ellipse at 78% 32%,#515562,transparent 36%),
+    radial-gradient(ellipse at 65% 73%,#594330,#1d1b20 67%);
+  background-image:var(--wide,var(--tall,var(--fallback)));
+}
+.j-night-plate {
+  --fallback:radial-gradient(ellipse at 70% 62%,#25333d,#10151c 72%);
+  background-image:var(--wide,var(--tall,var(--fallback)));
+  opacity:0;
+}
+@media(max-width:719px) {
+  .j-world > :is(.j-room-plate,.j-night-plate) {background-image:var(--tall,var(--wide,var(--fallback)));}
+}
+.j-journey[data-tier] .j-stills {
+  z-index:2;
+  pointer-events:none;
+  visibility:visible;
+}
+.j-journey[data-tier] .j-stills > .j-poster {
+  opacity:0;
+  transition:opacity 200ms linear;
+  background:radial-gradient(ellipse at 75% 52%,#3b3736,#10151c 70%);
+}
+.j-journey[data-tier] .j-stills > .j-poster:is([data-poster^=block],[data-poster=pooled],[data-poster=scores],[data-poster=answers]) {
+  background:radial-gradient(ellipse at 70% 65%,#25333d,#10151c 72%);
+}
+.j-journey[data-tier][data-plate-visible] .j-stills > .j-poster[data-on] {opacity:1;}
+html[data-still] #journey[data-tier=still] .j-stills > .j-poster {
+  transition:opacity 350ms linear !important;
+}
+.j-world > canvas {z-index:1;}
+.j-world > .j-labels {z-index:3;}
+.j-journey[data-tier=still] .j-world > canvas,
+.j-journey[data-tier=poster] .j-world > canvas {visibility:hidden;}
+.j-journey[data-tier=full] .j-stills {visibility:hidden;}
+.j-journey[data-tier=lite] .j-world canvas[data-surface=full],
+.j-journey[data-tier=full] .j-world canvas[data-surface=lite] {visibility:hidden !important;}
+.j-journey[data-capture] .j-world > :is(.j-stills,.j-room-plate,.j-night-plate) {visibility:hidden !important;}
+.j-journey[data-background-only] .j-labels {visibility:hidden !important;}

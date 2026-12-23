@@ -44,3 +44,17 @@ Run `npm run verify` before release. From `site/`, the release owner runs `npm r
 ## Licences
 
 The repository code uses the BSD Zero Clause licence. Three.js uses the MIT licence. The build copies the font notices to `dist/licences/`. The photos in the published figures come from Microsoft Cats and Dogs. The dataset has separate terms. [Dataset source](https://www.kaggle.com/datasets/shaunthesheep/microsoft-catsvsdogs-dataset)
+
+## The film and the journey
+
+`src/components/Film.astro` is the opening film. `src/scene/film-timeline.ts` holds its script: the lines, the times and the camera. `film-stage.ts` draws it with three.js. The scroll journey below it uses `world.ts`. Both use the same points.
+
+Both measure their frame time. They lower the resolution first. Without a usable GPU, `film-lite.ts` and `lite.ts` draw the same points on the CPU.
+
+Useful addresses for a review:
+
+- `/?film=12.5` holds the film at 12.5 seconds.
+- `/?film=lite` and `/?tier=lite` use the CPU renderers.
+- `/?gl=off` starts without WebGL.
+
+After a change to the scene, run `npm run build`, `npm run posters` and `npm run film-poster`. Then build again and commit the pictures.

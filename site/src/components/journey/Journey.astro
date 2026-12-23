@@ -1,4 +1,5 @@
 ---
+import Film from '../Film.astro';
 import Act from './Act.astro';
 import { camCases, figureMeta, links, models, run, stages } from '../../data/run';
 import '../../styles/journey.css';
@@ -23,6 +24,7 @@ const stops = [
   ['scores', 'Class scores'], ['answers', 'Test answers'], ['look', 'Grad-CAM'],
 ];
 ---
+<Film/>
 <div class="j-journey" id="journey">
   <div class="j-world" aria-hidden="true">
     <div class="j-stills"></div>

@@ -13,6 +13,7 @@
     "build": "npm run assets && astro build && npm run pdf && node scripts/build-headers.mjs",
     "pdf": "node scripts/render-pdf.mjs",
     "posters": "node scripts/make-posters.mjs",
+    "film-poster": "node scripts/make-film-poster.mjs",
     "audit": "node scripts/audit.mjs",
     "shoot": "node scripts/shoot.mjs",
     "check-links": "node scripts/check-links.mjs",
